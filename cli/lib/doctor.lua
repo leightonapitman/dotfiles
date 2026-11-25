@@ -10,8 +10,11 @@ local M = {}
 
 local PROBE_MODULES = {
   "drift",
-  -- Phase 1+ probes will be registered here as implemented:
-  -- "packages", "shell", "vcs", "secrets",
+  "packages",
+  "shell",
+  "vcs",
+  "secrets",
+  -- Phase 3 probes:
   -- "macos_defaults", "macos_permissions", "macos_hotkeys",
 }
 
@@ -123,13 +126,15 @@ function M.run(ctx, opts)
         f.summary
       ))
       if f.status == "warn" or f.status == "fail" then
-        if f.expected ~= nil or f.actual ~= nil then
+        if f.expected ~= nil and f.actual ~= nil then
           io.write(string.format(
             "         %s expected=%s actual=%s\n",
             format.color("dim", "diff:"),
             tostring(f.expected),
             tostring(f.actual)
           ))
+        elseif f.actual ~= nil then
+          io.write("         " .. format.color("dim", "actual: ") .. tostring(f.actual) .. "\n")
         end
         if f.cause then
           io.write("         " .. format.color("dim", "cause: ") .. f.cause .. "\n")

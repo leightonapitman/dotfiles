@@ -1,0 +1,16 @@
+# Profile-scoped JJ configuration ({{ .profile }}).
+# Override user.name / user.email / signing.key in untracked ~/.config/jj/conf.d/99-local.toml
+# or set `signing_key` in ~/.config/chezmoi/chezmoi.toml once your SSH signing key is ready.
+{{- $adapter := get .capabilities "secrets_adapter" | default "bitwarden" }}
+
+{{- if and .capabilities.secrets (get . "signing_key") (eq .chezmoi.os "darwin") }}
+[signing]
+behavior = "own"
+backend = "ssh"
+key = {{ .signing_key | quote }}
+
+{{- if eq $adapter "1password" }}
+[signing.backends.ssh]
+program = "/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+{{- end }}
+{{- end }}

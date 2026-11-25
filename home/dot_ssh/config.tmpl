@@ -1,0 +1,16 @@
+# Layered SSH configuration.
+# Corporate / machine-specific hosts live untouched in ~/.ssh/config.d/*.
+Include ~/.ssh/config.d/*
+{{- $adapter := get .capabilities "secrets_adapter" | default "bitwarden" }}
+
+Host *
+{{- if and .capabilities.secrets (eq .chezmoi.os "darwin") }}
+{{- if eq $adapter "1password" }}
+  IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+{{- else if eq $adapter "bitwarden" }}
+  IdentityAgent "~/.bitwarden-ssh-agent.sock"
+{{- end }}
+{{- end }}
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
+  AddKeysToAgent yes

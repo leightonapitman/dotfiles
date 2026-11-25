@@ -2,9 +2,9 @@
 # Skipped automatically on work profiles or disabled capabilities.
 
 brew "kanata"
+brew "bitwarden-cli"
 
-cask "1password"
-cask "1password-cli"
+cask "bitwarden"
 cask "alfred"
 cask "obsidian"
 cask "hammerspoon"

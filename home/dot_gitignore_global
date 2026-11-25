@@ -1,0 +1,9 @@
+# Global Git ignore rules (referenced by ~/.gitconfig).
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+*~
+.obsidian/
+.env.local

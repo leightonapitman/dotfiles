@@ -1,17 +1,23 @@
 {{- $profile := promptStringOnce . "profile" "Machine profile (personal/work)" "personal" -}}
 {{- $theme := promptStringOnce . "theme" "Active theme name" "tokyonight" -}}
 {{- $obsidianVault := promptStringOnce . "obsidian_vault" "Obsidian vault path (leave blank if unused)" "" -}}
+{{- $signingKey := promptStringOnce . "signing_key" "SSH public signing key (leave blank to configure later)" "" -}}
 {{- $enableAlfred := eq $profile "personal" -}}
 {{- $enableSecrets := true -}}
+{{- $secretsAdapter := "bitwarden" -}}
 {{- $secretsMode := "managed" -}}
 {{- if eq $profile "work" -}}
+{{-   $secretsAdapter = "1password" -}}
 {{-   $secretsMode = "external" -}}
 {{- end -}}
+
+sourceDir = {{ .chezmoi.workingTree | quote }}
 
 [data]
   profile = {{ $profile | quote }}
   theme = {{ $theme | quote }}
   obsidian_vault = {{ $obsidianVault | quote }}
+  signing_key = {{ $signingKey | quote }}
 
 [data.capabilities]
   alfred = {{ $enableAlfred }}
@@ -20,4 +26,5 @@
   rex = true
   macos_defaults = true
   secrets = {{ $enableSecrets }}
+  secrets_adapter = {{ $secretsAdapter | quote }}
   secrets_mode = {{ $secretsMode | quote }}

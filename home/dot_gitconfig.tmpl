@@ -1,0 +1,54 @@
+# Minimal Git configuration (colocated JJ-first workflow).
+# Machine/company overrides live in untracked ~/.gitconfig.local and ~/.gitconfig.work.
+
+[init]
+  defaultBranch = main
+
+[core]
+  editor = nvim
+  excludesFile = ~/.gitignore_global
+  pager = delta
+
+[interactive]
+  diffFilter = delta --color-only
+
+[delta]
+  navigate = true
+  dark = true
+  line-numbers = true
+
+[pull]
+  rebase = true
+
+[fetch]
+  prune = true
+
+[merge]
+  conflictstyle = zdiff3
+
+[diff]
+  colorMoved = default
+
+{{- $adapter := get .capabilities "secrets_adapter" | default "bitwarden" -}}
+{{- if and .capabilities.secrets (get . "signing_key") (eq .chezmoi.os "darwin") }}
+[user]
+  signingkey = {{ .signing_key | quote }}
+
+[gpg]
+  format = ssh
+{{- if eq $adapter "1password" }}
+
+[gpg "ssh"]
+  program = /Applications/1Password.app/Contents/MacOS/op-ssh-sign
+{{- end }}
+
+[commit]
+  gpgsign = true
+{{- end }}
+
+# Layered local & work overrides (untracked by dotfiles)
+[include]
+  path = ~/.gitconfig.local
+
+[includeIf "gitdir:~/work/"]
+  path = ~/.gitconfig.work

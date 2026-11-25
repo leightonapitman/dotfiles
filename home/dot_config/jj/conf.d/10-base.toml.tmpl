@@ -1,0 +1,22 @@
+# Core JJ configuration (layered via ~/.config/jj/conf.d/).
+# Machine-specific overrides belong in untracked ~/.config/jj/conf.d/99-local.toml.
+
+[ui]
+default-command = "log"
+editor = "nvim"
+paginate = "auto"
+diff-formatter = ":git"
+merge-editor = "vimdiff"
+
+[git]
+auto-local-bookmark = false
+
+[revset-aliases]
+"closest_bookmark(to)" = "heads(::to & bookmarks())"
+"wip()" = "description(exact:'') & ~empty()"
+
+[aliases]
+st = ["status"]
+l = ["log", "-n", "15"]
+ll = ["log", "-n", "30"]
+tug = ["bookmark", "move", "--from", "closest_bookmark(@-)", "--to", "@-"]
