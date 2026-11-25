@@ -1,0 +1,2 @@
+-- Autocmds loaded on the VeryLazy event (extends LazyVim defaults).
+-- Add personal autocmds here.

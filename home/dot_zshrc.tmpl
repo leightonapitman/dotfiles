@@ -8,7 +8,6 @@ export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 
 export DOTFILES_DIR="${DOTFILES_DIR:-{{ .chezmoi.workingTree }}}"
 export DOTFILES_PROFILE="{{ .profile }}"
-export DOTFILES_THEME="{{ .theme }}"
 {{- if .obsidian_vault }}
 export OBSIDIAN_VAULT="{{ .obsidian_vault }}"
 {{- end }}
@@ -27,9 +26,9 @@ path=(
   $path
 )
 
-# Export shared theme tokens (fast LuaJIT helper, cached in-process)
+# Export shared theme tokens directly from ~/.config/dotfiles/machine.lua -> shared/theme.lua
 if (( $+commands[theme-export] )); then
-  eval "$(theme-export zsh "$DOTFILES_THEME" 2>/dev/null)"
+  eval "$(theme-export zsh 2>/dev/null)"
 fi
 
 # Modular core configs

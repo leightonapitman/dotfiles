@@ -1,7 +1,7 @@
 # fzf integration: Ctrl-R fuzzy search over native Zsh history, themed from shared/theme.lua.
 
 if (( $+commands[theme-export] )); then
-  eval "$(theme-export fzf "${DOTFILES_THEME:-tokyonight}" 2>/dev/null)"
+  eval "$(theme-export fzf 2>/dev/null)"
 fi
 
 if (( $+commands[fd] )); then

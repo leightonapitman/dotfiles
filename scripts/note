@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Portable quick-capture note CLI (core `notes` capability).
+# Targets plain Markdown files inside $OBSIDIAN_VAULT (or machine.lua obsidian_vault).
+#
+# Usage:
+#   note "quick thought"          -> appends timestamped bullet to Daily/YYYY-MM-DD.md
+#   note --inbox "some link"      -> appends timestamped bullet to Inbox.md
+#   note --open                   -> opens today's daily note in Obsidian (or $EDITOR)
+
+resolve_vault() {
+  if [[ -n "${OBSIDIAN_VAULT:-}" ]]; then
+    printf '%s' "$OBSIDIAN_VAULT"
+    return
+  fi
+  if command -v luajit >/dev/null 2>&1; then
+    local cfg="${DOTFILES_MACHINE_CONFIG:-$HOME/.config/dotfiles/machine.lua}"
+    if [[ -f "$cfg" ]]; then
+      local val
+      val="$(luajit -e "local ok,t = pcall(dofile, arg[1]); if ok and t and t.obsidian_vault then io.write(t.obsidian_vault) end" "$cfg" 2>/dev/null || true)"
+      if [[ -n "$val" ]]; then
+        printf '%s' "$val"
+        return
+      fi
+    fi
+  fi
+  printf '%s' "$HOME/Documents/Vault"
+}
+
+VAULT="$(resolve_vault)"
+TODAY="$(date +%Y-%m-%d)"
+NOW="$(date +%H:%M)"
+DAILY_DIR="$VAULT/Daily"
+DAILY_FILE="$DAILY_DIR/$TODAY.md"
+INBOX_FILE="$VAULT/Inbox.md"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  note <text...>            Append timestamped bullet to Daily/YYYY-MM-DD.md
+  note --inbox <text...>    Append timestamped bullet to Inbox.md
+  note --open               Open today's daily note
+  note --vault              Print resolved vault path
+EOF
+}
+
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 1
+fi
+
+case "$1" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+  --vault)
+    printf '%s\n' "$VAULT"
+    exit 0
+    ;;
+  --open)
+    mkdir -p "$DAILY_DIR"
+    [[ -f "$DAILY_FILE" ]] || printf '# %s\n\n' "$TODAY" > "$DAILY_FILE"
+    if [[ "$(uname -s)" == "Darwin" ]] && [[ -d "/Applications/Obsidian.app" ]]; then
+      open "obsidian://open?path=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))' "$DAILY_FILE")"
+    else
+      "${EDITOR:-nvim}" "$DAILY_FILE"
+    fi
+    exit 0
+    ;;
+  --inbox)
+    shift
+    if [[ $# -eq 0 ]]; then
+      echo "note: --inbox requires note text" >&2
+      exit 1
+    fi
+    mkdir -p "$VAULT"
+    [[ -f "$INBOX_FILE" ]] || printf '# Inbox\n\n' > "$INBOX_FILE"
+    printf -- '- %s %s %s\n' "$TODAY" "$NOW" "$*" >> "$INBOX_FILE"
+    printf 'Appended to %s\n' "$INBOX_FILE"
+    exit 0
+    ;;
+  *)
+    mkdir -p "$DAILY_DIR"
+    [[ -f "$DAILY_FILE" ]] || printf '# %s\n\n' "$TODAY" > "$DAILY_FILE"
+    printf -- '- %s %s\n' "$NOW" "$*" >> "$DAILY_FILE"
+    printf 'Appended to %s\n' "$DAILY_FILE"
+    exit 0
+    ;;
+esac

@@ -4,6 +4,7 @@
 return {
   name = "tokyonight",
   appearance = "dark",
+  nvim_colorscheme = "tokyonight-night",
   font = {
     family = "JetBrainsMono Nerd Font",
     size = 13,

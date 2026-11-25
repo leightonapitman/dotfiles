@@ -1,0 +1,2 @@
+-- Keymaps loaded on the VeryLazy event (extends LazyVim defaults).
+-- Add personal keymap overrides here.

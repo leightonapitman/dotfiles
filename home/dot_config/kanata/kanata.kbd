@@ -1,0 +1,29 @@
+;; Cross-platform Kanata keymap configuration (macOS, Linux, Windows).
+;; Docs: https://github.com/jtroo/kanata
+;;
+;; Core behavior:
+;;   - Caps Lock: tap -> Escape, hold -> Left Control (ergonomic Vim/Neovim + terminal chord)
+;;
+;; On macOS, Kanata requires Karabiner-DriverKit-VirtualHIDDevice + Input Monitoring permission.
+
+(defcfg
+  process-unmapped-keys yes
+)
+
+(defsrc
+  caps
+)
+
+(defvar
+  tap-time 180
+  hold-time 180
+)
+
+(defalias
+  ;; Tap for Escape, hold for Left Control
+  escctrl (tap-hold $tap-time $hold-time esc lctl)
+)
+
+(deflayer base
+  @escctrl
+)

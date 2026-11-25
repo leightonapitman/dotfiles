@@ -46,6 +46,10 @@ elseif mode == "zsh" then
   io.write("# Generated from shared/themes/" .. t.name .. ".lua\n")
   io.write(string.format("export DOTFILES_THEME=%q\n", t.name))
   io.write(string.format("export THEME_COLOR_BG=%q\n", c.bg))
+  io.write(string.format("export THEME_COLOR_BG_ALT=%q\n", c.bg_alt))
+  io.write(string.format("export THEME_COLOR_BG_FLOAT=%q\n", c.bg_float))
+  io.write(string.format("export THEME_COLOR_SELECTION=%q\n", c.selection))
+  io.write(string.format("export THEME_COLOR_BORDER=%q\n", c.border))
   io.write(string.format("export THEME_COLOR_FG=%q\n", c.fg))
   io.write(string.format("export THEME_COLOR_MUTED=%q\n", c.fg_muted))
   io.write(string.format("export THEME_COLOR_ACCENT=%q\n", c.accent))
@@ -54,10 +58,25 @@ elseif mode == "zsh" then
   io.write(string.format("export THEME_COLOR_WARN=%q\n", c.warn))
   io.write(string.format("export THEME_COLOR_ERR=%q\n", c.err))
   io.write(string.format("export THEME_COLOR_INFO=%q\n", c.info))
+elseif mode == "ghostty" then
+  -- Ghostty theme format (also natively importable into Rex via Settings -> Themes -> Import Theme)
+  io.write("# Generated from shared/themes/" .. t.name .. ".lua\n")
+  io.write("background = " .. c.bg .. "\n")
+  io.write("foreground = " .. c.fg .. "\n")
+  io.write("cursor-color = " .. c.cursor .. "\n")
+  io.write("selection-background = " .. c.selection .. "\n")
+  io.write("selection-foreground = " .. c.fg .. "\n")
+  if type(c.ansi) == "table" then
+    for idx = 0, 15 do
+      if c.ansi[idx] then
+        io.write(string.format("palette = %d=%s\n", idx, c.ansi[idx]))
+      end
+    end
+  end
 elseif mode == "json" then
   local json = require("json")
   io.write(json.encode(t, true) .. "\n")
 else
-  io.stderr:write("Usage: theme-export [zsh|fzf|json] [theme_name]\n")
+  io.stderr:write("Usage: theme-export [zsh|fzf|ghostty|json] [theme_name]\n")
   os.exit(1)
 end

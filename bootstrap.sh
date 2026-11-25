@@ -44,6 +44,7 @@ fi
 mkdir -p "$HOME/.local/bin"
 ln -sf "$DOTFILES_DIR/cli/bin/dotfiles" "$HOME/.local/bin/dotfiles"
 ln -sf "$DOTFILES_DIR/scripts/theme-export" "$HOME/.local/bin/theme-export"
+ln -sf "$DOTFILES_DIR/scripts/note" "$HOME/.local/bin/note"
 
 log "Initializing chezmoi from $DOTFILES_DIR..."
 chezmoi init --source "$DOTFILES_DIR"
