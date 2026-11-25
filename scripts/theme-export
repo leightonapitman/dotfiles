@@ -1,0 +1,63 @@
+#!/usr/bin/env luajit
+-- Emits shell / fzf / delta color definitions from shared/theme.lua.
+-- Usage: theme-export [zsh|fzf|json] [theme_name]
+
+local function script_dir()
+  local src = debug.getinfo(1, "S").source
+  if src:sub(1, 1) == "@" then
+    return src:sub(2):match("^(.*)/[^/]+$")
+  end
+  return "."
+end
+
+local root = script_dir():match("^(.*)/[^/]+$") or "."
+package.path = root .. "/shared/?.lua;" .. root .. "/cli/lib/?.lua;" .. package.path
+
+local theme = require("theme")
+local mode = arg[1] or "zsh"
+local name = arg[2]
+
+local t, err = theme.load(name)
+if not t then
+  io.stderr:write("theme-export: " .. tostring(err) .. "\n")
+  os.exit(1)
+end
+
+local c = t.colors
+
+if mode == "fzf" then
+  local colors = table.concat({
+    "bg+:" .. c.selection,
+    "bg:" .. c.bg,
+    "spinner:" .. c.accent_alt,
+    "hl:" .. c.accent,
+    "fg:" .. c.fg,
+    "header:" .. c.fg_muted,
+    "info:" .. c.info,
+    "pointer:" .. c.accent,
+    "marker:" .. c.ok,
+    "fg+:" .. c.fg,
+    "prompt:" .. c.accent,
+    "hl+:" .. c.accent_alt,
+    "border:" .. c.border,
+  }, ",")
+  io.write(string.format("export FZF_DEFAULT_OPTS=\"--height 40%% --layout=reverse --border=rounded --color=%s\"\n", colors))
+elseif mode == "zsh" then
+  io.write("# Generated from shared/themes/" .. t.name .. ".lua\n")
+  io.write(string.format("export DOTFILES_THEME=%q\n", t.name))
+  io.write(string.format("export THEME_COLOR_BG=%q\n", c.bg))
+  io.write(string.format("export THEME_COLOR_FG=%q\n", c.fg))
+  io.write(string.format("export THEME_COLOR_MUTED=%q\n", c.fg_muted))
+  io.write(string.format("export THEME_COLOR_ACCENT=%q\n", c.accent))
+  io.write(string.format("export THEME_COLOR_ACCENT_ALT=%q\n", c.accent_alt))
+  io.write(string.format("export THEME_COLOR_OK=%q\n", c.ok))
+  io.write(string.format("export THEME_COLOR_WARN=%q\n", c.warn))
+  io.write(string.format("export THEME_COLOR_ERR=%q\n", c.err))
+  io.write(string.format("export THEME_COLOR_INFO=%q\n", c.info))
+elseif mode == "json" then
+  local json = require("json")
+  io.write(json.encode(t, true) .. "\n")
+else
+  io.stderr:write("Usage: theme-export [zsh|fzf|json] [theme_name]\n")
+  os.exit(1)
+end

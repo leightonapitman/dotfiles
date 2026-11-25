@@ -1,0 +1,26 @@
+# Ignore OS-specific and profile-disabled files during chezmoi apply.
+
+{{- if ne .chezmoi.os "darwin" }}
+.hammerspoon/**
+.config/rex/**
+run_onchange_after_macos-defaults.sh
+{{- end }}
+
+{{- if not .capabilities.hammerspoon }}
+.hammerspoon/**
+{{- end }}
+
+{{- if not .capabilities.rex }}
+.config/rex/**
+{{- end }}
+
+{{- if not .capabilities.macos_defaults }}
+run_onchange_after_macos-defaults.sh
+{{- end }}
+
+# Never overwrite untracked local override files or machine.lua.
+.config/dotfiles/machine.lua
+.config/zsh/local.d/**
+.config/jj/conf.d/99-local.toml
+.gitconfig.local
+.zshrc.local

@@ -1,0 +1,11 @@
+# Personal macOS GUI apps, fonts, and desktop adapters.
+# Skipped automatically on work profiles or disabled capabilities.
+
+brew "kanata"
+
+cask "1password"
+cask "1password-cli"
+cask "alfred"
+cask "obsidian"
+cask "hammerspoon"
+cask "font-jetbrains-mono-nerd-font"

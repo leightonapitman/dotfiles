@@ -1,0 +1,17 @@
+# Core cross-profile CLI toolkit (macOS Homebrew).
+# Installed when packages.mode == "managed".
+
+brew "chezmoi"
+brew "luajit"
+brew "neovim"
+brew "fzf"
+brew "ripgrep"
+brew "fd"
+brew "zoxide"
+brew "bat"
+brew "eza"
+brew "git-delta"
+brew "jq"
+brew "direnv"
+brew "hyperfine"
+brew "mise"

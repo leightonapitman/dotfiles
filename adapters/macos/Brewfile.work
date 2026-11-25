@@ -1,0 +1,5 @@
+# Optional work-safe macOS additions.
+# Keep company/MDM-managed tools (e.g. 1Password, Chrome, VPN) out of this file
+# and mark their capabilities `mode = "external"` in ~/.config/dotfiles/machine.lua.
+
+cask "font-jetbrains-mono-nerd-font"

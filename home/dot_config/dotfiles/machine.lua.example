@@ -1,0 +1,22 @@
+-- Copy this file to ~/.config/dotfiles/machine.lua (untracked by VCS).
+-- Controls your active profile, theme, vault path, and per-capability ownership modes.
+--
+-- Ownership modes:
+--   "managed"  -> dotfiles installs/updates package and owns base config
+--   "external" -> company/MDM owns installation; dotfiles only checks health & layers tweaks
+--   "disabled" -> capability excluded from apply and skipped by `dotfiles doctor`
+
+return {
+  profile = "personal", -- "personal" | "work"
+  os = "macos",         -- "macos" | "linux" | "windows"
+  theme = "tokyonight",
+  obsidian_vault = os.getenv("HOME") .. "/Documents/Vault",
+
+  -- Override any defaults from shared/capabilities.lua PRESETS:
+  capabilities = {
+    -- Example work laptop overrides:
+    -- launcher = { adapter = "none", mode = "disabled" },
+    -- secrets  = { adapter = "1password", mode = "external", opts = { account = "work" } },
+    -- packages = { adapter = "homebrew", mode = "external" },
+  },
+}

@@ -1,0 +1,23 @@
+{{- $profile := promptStringOnce . "profile" "Machine profile (personal/work)" "personal" -}}
+{{- $theme := promptStringOnce . "theme" "Active theme name" "tokyonight" -}}
+{{- $obsidianVault := promptStringOnce . "obsidian_vault" "Obsidian vault path (leave blank if unused)" "" -}}
+{{- $enableAlfred := eq $profile "personal" -}}
+{{- $enableSecrets := true -}}
+{{- $secretsMode := "managed" -}}
+{{- if eq $profile "work" -}}
+{{-   $secretsMode = "external" -}}
+{{- end -}}
+
+[data]
+  profile = {{ $profile | quote }}
+  theme = {{ $theme | quote }}
+  obsidian_vault = {{ $obsidianVault | quote }}
+
+[data.capabilities]
+  alfred = {{ $enableAlfred }}
+  hammerspoon = true
+  kanata = true
+  rex = true
+  macos_defaults = true
+  secrets = {{ $enableSecrets }}
+  secrets_mode = {{ $secretsMode | quote }}

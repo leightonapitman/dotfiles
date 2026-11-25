@@ -15,7 +15,7 @@ A personal, capability-based, cross-platform-ready dotfiles system built first f
 
 - **Deployment Engine:** `chezmoi` (`.chezmoiroot = home`)
 - **Unifying Language:** Lua / LuaJIT (Neovim minimal modular Lua, Rex, Hammerspoon, `shared/theme.lua` w/ Tokyo Night, `machine.lua`, `dotfiles` CLI)
-- **Shell:** Hand-crafted Zsh (no Oh My Zsh, no Starship) + custom JJ-first prompt + `SHARE_HISTORY` + `fzf` (`Ctrl-R`)
+- **Shell:** Zsh + custom JJ-first prompt + `SHARE_HISTORY` + `fzf` (`Ctrl-R`)
 - **VCS:** JJ (`jj`) colocated on top of Git
 - **Secrets:** 1Password CLI (`op`) + 1Password SSH Agent
 - **macOS Adapters:** Rex (terminal/multiplexer), Hammerspoon (`wm` + hotkeys), Alfred (thin launcher), Obsidian (Markdown notes), Kanata (cross-platform `keymap`), declarative macOS `defaults`

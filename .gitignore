@@ -1,0 +1,24 @@
+# Local untracked machine overrides & secrets
+*.local
+*.local.*
+machine.lua
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519
+id_rsa
+
+# Local drop-in directories
+local.d/
+99-local.toml
+
+# Editor / Vault / OS metadata
+.obsidian/
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+*~

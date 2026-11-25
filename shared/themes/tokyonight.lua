@@ -1,0 +1,47 @@
+-- Tokyo Night (Night variant) design tokens.
+-- Conforms to ThemeTokens schema in docs/ARCHITECTURE.md §3.2 & §10.
+
+return {
+  name = "tokyonight",
+  appearance = "dark",
+  font = {
+    family = "JetBrainsMono Nerd Font",
+    size = 13,
+    line_height = 1.2,
+  },
+  colors = {
+    bg = "#1a1b26",
+    bg_alt = "#16161e",
+    bg_float = "#1f2335",
+    fg = "#c0caf5",
+    fg_muted = "#565f89",
+    fg_subtle = "#737aa2",
+    border = "#292e42",
+    selection = "#283457",
+    cursor = "#c0caf5",
+    accent = "#7aa2f7",
+    accent_alt = "#bb9af7",
+    ok = "#9ece6a",
+    warn = "#e0af68",
+    err = "#f7768e",
+    info = "#7dcfff",
+    ansi = {
+      [0] = "#15161e",
+      [1] = "#f7768e",
+      [2] = "#9ece6a",
+      [3] = "#e0af68",
+      [4] = "#7aa2f7",
+      [5] = "#bb9af7",
+      [6] = "#7dcfff",
+      [7] = "#a9b1d6",
+      [8] = "#414868",
+      [9] = "#f7768e",
+      [10] = "#9ece6a",
+      [11] = "#e0af68",
+      [12] = "#7aa2f7",
+      [13] = "#bb9af7",
+      [14] = "#7dcfff",
+      [15] = "#c0caf5",
+    },
+  },
+}

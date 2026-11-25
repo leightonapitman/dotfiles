@@ -1,0 +1,5 @@
+# Global tool runtimes managed by mise.
+# Machine-local overrides can live in ~/.config/mise/config.local.toml.
+
+[tools]
+jj = "latest"

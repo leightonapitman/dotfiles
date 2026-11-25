@@ -1,0 +1,141 @@
+#!/usr/bin/env luajit
+-- Dotfiles control plane CLI: status | doctor | apply | theme
+
+local function resolve_dotfiles_dir()
+  local env_dir = os.getenv("DOTFILES_DIR")
+  if env_dir and env_dir ~= "" then
+    return env_dir
+  end
+  local src = debug.getinfo(1, "S").source
+  local path = src:sub(1, 1) == "@" and src:sub(2) or arg[0]
+  -- Follow symlink if invoked via ~/.local/bin/dotfiles
+  local h = io.popen("readlink -f '" .. path .. "' 2>/dev/null || python3 -c \"import os,sys;print(os.path.realpath(sys.argv[1]))\" '" .. path .. "' 2>/dev/null")
+  if h then
+    local resolved = (h:read("*a") or ""):gsub("%s+$", "")
+    h:close()
+    if resolved ~= "" then
+      path = resolved
+    end
+  end
+  -- Strip /cli/bin/dotfiles
+  return path:match("^(.*)/cli/bin/[^/]+$") or "."
+end
+
+local dotfiles_dir = resolve_dotfiles_dir()
+package.path = table.concat({
+  dotfiles_dir .. "/shared/?.lua",
+  dotfiles_dir .. "/cli/lib/?.lua",
+  dotfiles_dir .. "/cli/probes/?.lua",
+  package.path,
+}, ";")
+
+local machine = require("machine")
+local format = require("format")
+local status_cmd = require("status")
+local doctor_cmd = require("doctor")
+local runner = require("runner")
+local theme = require("theme")
+
+local function usage()
+  io.write([[
+Usage: dotfiles <command> [options]
+
+Commands:
+  status                 Show JJ repo state, profile, capabilities, and chezmoi drift
+  doctor                 Run capability health & troubleshooting probes
+  apply [--dry-run]      Preview (`chezmoi diff`) or apply (`chezmoi apply`) configs
+  theme [name]           Show active theme tokens (or inspect a named theme)
+
+Options:
+  --json                 Emit machine-readable JSON output
+  --fix                  (doctor) Run safe auto-remediations
+  --cap <name>           (doctor) Run probes for a single capability
+  --strict               (doctor) Exit 2 if warnings are present
+  --dry-run              (apply) Show diff without modifying files
+  -h, --help             Show this help message
+]])
+end
+
+local cmd = arg[1]
+if not cmd or cmd == "-h" or cmd == "--help" then
+  usage()
+  os.exit(0)
+end
+
+local opts = { json = false, fix = false, strict = false, dry_run = false, cap = nil }
+local positional = {}
+local i = 2
+while i <= #arg do
+  local a = arg[i]
+  if a == "--json" then
+    opts.json = true
+  elseif a == "--fix" then
+    opts.fix = true
+  elseif a == "--strict" then
+    opts.strict = true
+  elseif a == "--dry-run" then
+    opts.dry_run = true
+  elseif a == "--cap" then
+    i = i + 1
+    opts.cap = arg[i]
+  elseif a == "-h" or a == "--help" then
+    usage()
+    os.exit(0)
+  else
+    table.insert(positional, a)
+  end
+  i = i + 1
+end
+
+if cmd == "theme" then
+  local t, err = theme.load(positional[1])
+  if not t then
+    io.stderr:write("dotfiles theme: " .. tostring(err) .. "\n")
+    os.exit(1)
+  end
+  if opts.json then
+    format.print_json(t)
+  else
+    io.write(format.color("bold", "Theme: " .. t.name) .. " (" .. t.appearance .. ")\n")
+    io.write(string.format("  Font:   %s (%spt)\n", t.font.family, tostring(t.font.size)))
+    io.write(string.format("  BG/FG:  %s / %s\n", t.colors.bg, t.colors.fg))
+    io.write(string.format("  Accent: %s (alt: %s)\n", t.colors.accent, t.colors.accent_alt))
+  end
+  os.exit(0)
+end
+
+if cmd == "apply" then
+  local chezmoi_bin = runner.which("chezmoi")
+  if not chezmoi_bin then
+    io.stderr:write("dotfiles apply: chezmoi not found on PATH. Run `brew install chezmoi` or `./bootstrap.sh`.\n")
+    os.exit(1)
+  end
+  local sub = opts.dry_run and "diff" or "apply"
+  local code = os.execute(runner.quote(chezmoi_bin) .. " " .. sub)
+  os.exit((code == 0 or code == true) and 0 or 1)
+end
+
+local cfg, err = machine.load()
+if not cfg then
+  if opts.json then
+    format.print_json({ error = err })
+  else
+    io.stderr:write(string.format("%s [%s]: %s\n", format.color("red", "Error"), err.code, err.message))
+  end
+  os.exit(1)
+end
+
+local ctx = {
+  dotfiles_dir = dotfiles_dir,
+  machine = cfg,
+}
+
+if cmd == "status" then
+  os.exit(status_cmd.run(ctx, opts))
+elseif cmd == "doctor" then
+  os.exit(doctor_cmd.run(ctx, opts))
+else
+  io.stderr:write("Unknown command: " .. tostring(cmd) .. "\n\n")
+  usage()
+  os.exit(1)
+end
