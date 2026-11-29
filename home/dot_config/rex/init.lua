@@ -1,22 +1,46 @@
 -- Rex terminal workspace Lua configuration (~/.config/rex/init.lua).
--- Reload after edits with: `rex config reload`
---
--- Note: Rex imports color themes via Settings -> Themes -> Import Theme.
--- Generate an importable Ghostty-format theme directly from shared/theme.lua:
---   theme-export ghostty > ~/.config/rex/theme.ghostty
+-- Keybindings mirror Herdr's default Ctrl+b prefix workflow.
+-- Validate & reload after edits:
+--   rex config check
+--   rex config reload
 
-local dotfiles_dir = os.getenv("DOTFILES_DIR")
-if dotfiles_dir and dotfiles_dir ~= "" then
-  package.path = dotfiles_dir .. "/shared/?.lua;" .. package.path
+local prefix = "ctrl+b"
+
+local function bind_prefix(key, action, opts)
+  if opts then
+    rex.bind(prefix .. ">" .. key, action, opts)
+  else
+    rex.bind(prefix .. ">" .. key, action)
+  end
 end
 
--- Shared design tokens available to custom Rex Lua actions/hooks.
-local ok_theme, theme_mod = pcall(require, "theme")
-local theme = ok_theme and select(1, theme_mod.load()) or nil
+if rex and rex.bind then
+  -- Pass literal Ctrl+b to the shell when pressed twice
+  bind_prefix("ctrl+b", "pane.send_key", { key = "ctrl+b" })
 
--- Untracked machine-local Rex overrides (~/.config/rex/local.lua)
-pcall(require, "local")
+  -- Pane splits (matches Herdr: v = vertical/right, - = horizontal/down)
+  bind_prefix("v", "pane.split", { direction = "right" })
+  bind_prefix("-", "pane.split", { direction = "down" })
 
-return {
-  theme = theme,
-}
+  -- Pane focus (Vim h/j/k/l)
+  bind_prefix("h", "pane.focus", { direction = "left" })
+  bind_prefix("j", "pane.focus", { direction = "down" })
+  bind_prefix("k", "pane.focus", { direction = "up" })
+  bind_prefix("l", "pane.focus", { direction = "right" })
+
+  -- Pane lifecycle & zoom
+  bind_prefix("x", "pane.close")
+  bind_prefix("z", "pane.zoom")
+
+  -- Tabs (matches Herdr: c = new, shift+x = close, n/p = next/prev, 1..9 = select)
+  bind_prefix("c", "tab.new")
+  bind_prefix("shift+x", "tab.close")
+  bind_prefix("n", "tab.next")
+  bind_prefix("p", "tab.prev")
+  for i = 1, 9 do
+    bind_prefix(tostring(i), "tab.select", { index = i })
+  end
+
+  -- Session / workspace switcher (matches Herdr: w = workspace picker)
+  bind_prefix("w", "session.switch")
+end

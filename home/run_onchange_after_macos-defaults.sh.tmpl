@@ -1,0 +1,16 @@
+{{- if and (eq .chezmoi.os "darwin") .capabilities.macos_defaults -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Triggered automatically by chezmoi whenever adapters/macos/defaults.lua changes.
+# defaults.lua hash: {{ include "../adapters/macos/defaults.lua" | sha256sum }}
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+DOTFILES_DIR="{{ .chezmoi.workingTree }}"
+
+if command -v luajit >/dev/null 2>&1; then
+  luajit "$DOTFILES_DIR/scripts/apply-macos-defaults"
+else
+  echo "[macos-defaults] luajit not found; skipping defaults apply" >&2
+fi
+{{- end }}

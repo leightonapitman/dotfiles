@@ -1,9 +1,9 @@
-# Dotfiles — Product Requirements Document
+# Dotfiles - Product Requirements Document
 
 > **Version:** 1.0  
 > **Last updated:** 2026-11-25  
 > **Status:** Draft  
-> **Current scope:** Phase 0–3 — macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).
+> **Current scope:** Phase 0-3 - macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).
 
 ---
 
@@ -17,16 +17,16 @@ A personal, opinionated, cross-platform-ready developer environment configuratio
 
 - Not a monolithic, macOS-only shell script dump that blindly overwrites files on a machine.
 - Not a wrapper around heavy, opaque shell frameworks (no Oh My Zsh, no Starship).
-- Not a secret store — zero plaintext credentials, API keys, or private SSH keys are ever committed to version control.
-- Not a replacement for enterprise MDM or company-managed software — it must coexist cleanly with corporate tooling and policies.
+- Not a secret store - zero plaintext credentials, API keys, or private SSH keys are ever committed to version control.
+- Not a replacement for enterprise MDM or company-managed software - it must coexist cleanly with corporate tooling and policies.
 
 ### 1.3 Target Users
 
 | Persona | Description | Primary Need |
 |---------|-------------|--------------|
-| **Owner — Personal macOS** | Primary daily-driver Mac for personal engineering and writing | Full capability stack (Rex, Neovim, Obsidian, Alfred, Hammerspoon, 1Password, custom macOS defaults) with fast, reproducible bootstrap and zero config drift |
-| **Owner — Work macOS** | Company-issued Mac with MDM, corporate Git/SSH/Zsh hooks, and potential restrictions on disallowed tools | Selective capability enablement (`work` profile), `external` ownership mode for company-managed tools, and non-destructive layered includes |
-| **Owner — Future Linux / Windows** | Future secondary machines or remote dev hosts (Linux / WSL2 / native Windows) | Reuse of core configs, scripts, Lua theme, and `dotfiles` CLI conventions by adding OS adapters without rewriting core workflows |
+| **Owner - Personal macOS** | Primary daily-driver Mac for personal engineering and writing | Full capability stack (Rex, Neovim, Obsidian, Alfred, Hammerspoon, 1Password, custom macOS defaults) with fast, reproducible bootstrap and zero config drift |
+| **Owner - Work macOS** | Company-issued Mac with MDM, corporate Git/SSH/Zsh hooks, and potential restrictions on disallowed tools | Selective capability enablement (`work` profile), `external` ownership mode for company-managed tools, and non-destructive layered includes |
+| **Owner - Future Linux / Windows** | Future secondary machines or remote dev hosts (Linux / WSL2 / native Windows) | Reuse of core configs, scripts, Lua theme, and `dotfiles` CLI conventions by adding OS adapters without rewriting core workflows |
 
 ### 1.4 Competitive Positioning
 
@@ -119,6 +119,8 @@ A complete, modular macOS environment structured by **capability**, with first-c
 | 1 | Starship as cross-platform shell prompt | Too opinionated out of the box; hides prompt logic behind presets and conflicts with the goal of owning all config decisions | Hand-crafted native Zsh prompt (JJ-first, Git fallback) styled from `theme.lua` | The project explicitly values full ownership of config decisions and minimal abstraction over shell behavior. |
 | 2 | `tmux` as terminal multiplexer on macOS | Redundant with Rex's built-in client-server persistent sessions and scriptable `rex` CLI | Use Rex as unified `terminal` capability (emulator + multiplexer) on macOS | Rex already provides persistent server-client multiplexing and Lua configuration; adding `tmux` introduces double-prefix keybind friction with no benefit on macOS. |
 | 3 | Monolithic single-profile dotfiles | Breaks on corporate laptops where tools may be disallowed or MDM-managed, causing constant manual hacks and broken health checks | Machine profiles (`personal` / `work`), `managed` vs `external` modes, and layered `local.d` includes | Enterprise/personal coexistence is a structural requirement; retrofitting profiles onto monolithic configs is error-prone. |
+| 4 | Minimal `kickstart`-style Neovim config | Coming from LazyVim, rebuilding LSP, completion, and navigation from scratch created daily friction | Use LazyVim synced to `shared/theme.lua` with `local.lua` override support | Productivity and familiar LazyVim workflows outweigh hand-rolling boilerplate plugin wiring. |
+| 5 | 1Password for both personal and work profiles | Personal 1Password requires a paid subscription while Bitwarden offers a free personal tier with CLI and SSH agent | Bitwarden (`bw`) for `personal` profile, 1Password (`op`, `mode = "external"`) for `work` profile | Capability adapters let personal and work machines use the right secrets manager without duplicating config logic. |
 
 ---
 
@@ -134,9 +136,9 @@ A complete, modular macOS environment structured by **capability**, with first-c
 | 6 | Window management & macOS automation | Hammerspoon (Lua). |
 | 7 | Version control | JJ (`jj`) colocated on top of Git. |
 | 8 | Architecture diagrams | Mermaid. |
-| 9 | Key remapping (`keymap`) | **Kanata** — single cross-platform configuration across macOS, Linux, and Windows. |
-| 10 | Neovim starting point | Minimal modular Lua (`kickstart`-style) — full ownership of every line. |
-| 11 | Lua runtime for `dotfiles` CLI | **LuaJIT** — matches Neovim's Lua dialect and provides fast startup. |
+| 9 | Key remapping (`keymap`) | **Kanata** - single cross-platform configuration across macOS, Linux, and Windows. |
+| 10 | Neovim starting point | Minimal modular Lua (`kickstart`-style) - full ownership of every line. |
+| 11 | Lua runtime for `dotfiles` CLI | **LuaJIT** - matches Neovim's Lua dialect and provides fast startup. |
 | 12 | Initial theme palette | **Tokyo Night** in `shared/themes/tokyonight.lua`. |
 
 ---

@@ -1,0 +1,70 @@
+#!/usr/bin/env luajit
+-- Applies declarative macOS system preferences from adapters/macos/defaults.lua.
+-- Respects machine.lua (`system.mode == "managed"`).
+
+local function script_dir()
+  local src = debug.getinfo(1, "S").source
+  if src:sub(1, 1) == "@" then
+    return src:sub(2):match("^(.*)/[^/]+$")
+  end
+  return "."
+end
+
+local root = os.getenv("DOTFILES_DIR") or (script_dir():match("^(.*)/[^/]+$") or ".")
+package.path = table.concat({
+  root .. "/shared/?.lua",
+  root .. "/cli/lib/?.lua",
+  package.path,
+}, ";")
+
+local runner = require("runner")
+local machine = require("machine")
+
+-- Respect machine.lua ownership mode if present (never mutate when disabled/external).
+local cfg = select(1, machine.load())
+if cfg then
+  local sys_cfg = cfg.capabilities and cfg.capabilities.system
+  if sys_cfg and sys_cfg.mode ~= "managed" then
+    io.write(string.format("[macos-defaults] Skipping (system.mode = %s)\n", tostring(sys_cfg.mode)))
+    os.exit(0)
+  end
+end
+
+local defaults = dofile(root .. "/adapters/macos/defaults.lua")
+local restart_apps = {}
+local applied = 0
+
+local function format_write_cmd(item)
+  local flag = "-" .. item.type
+  local val = item.value
+  if item.type == "bool" then
+    val = val and "true" or "false"
+  end
+  return string.format(
+    "defaults write %s %s %s %s",
+    runner.quote(item.domain),
+    runner.quote(item.key),
+    flag,
+    runner.quote(tostring(val))
+  )
+end
+
+for _, item in ipairs(defaults) do
+  local cmd = format_write_cmd(item)
+  local res = runner.exec(cmd)
+  if res.ok then
+    applied = applied + 1
+    if item.restart_app then
+      restart_apps[item.restart_app] = true
+    end
+  else
+    io.stderr:write(string.format("[macos-defaults] Failed %s: %s\n", item.id, res.output))
+  end
+end
+
+for app, _ in pairs(restart_apps) do
+  runner.exec("killall " .. runner.quote(app))
+end
+
+io.write(string.format("[macos-defaults] Applied %d macOS defaults.\n", applied))
+io.write("[macos-defaults] Note: KeyRepeat / InitialKeyRepeat / PressAndHold take effect in newly opened apps (or after log out/in).\n")

@@ -1,9 +1,9 @@
-# Dotfiles — Implementation Plan
+# Dotfiles - Implementation Plan
 
 > **Version:** 1.0  
 > **Last updated:** 2026-11-25  
 > **Status:** Draft  
-> **Current scope:** Phase 0–3 — macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).  
+> **Current scope:** Phase 0-3 - macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).  
 > **This document describes WHAT needs to be built and in what order. See ARCHITECTURE.md for HOW.**
 
 ---
@@ -18,14 +18,14 @@ Establish the profile/capability contract, `chezmoi` root, and `dotfiles doctor`
 
 ### Required Before Phase 0
 
-- **1Password** — Personal (and/or work) account with **1Password CLI (`op`)** and **1Password SSH Agent** enabled. Required for secret templating and SSH/commit signing.
-- **GitHub (or Git remote)** — Remote repository for syncing this dotfiles repo via `jj git push`.
+- **1Password** - Personal (and/or work) account with **1Password CLI (`op`)** and **1Password SSH Agent** enabled. Required for secret templating and SSH/commit signing.
+- **GitHub (or Git remote)** - Remote repository for syncing this dotfiles repo via `jj git push`.
 
 ### Required Before Phase 2
 
-- **Alfred Powerpack** — Required for custom workflows on personal macOS (skipped on work machines where `launcher.mode = "disabled"`).
-- **Obsidian** — Local vault directory configured in `machine.lua` (`obsidian_vault`).
-- **Rex** — Installed on macOS for the `terminal` capability.
+- **Alfred Powerpack** - Required for custom workflows on personal macOS (skipped on work machines where `launcher.mode = "disabled"`).
+- **Obsidian** - Local vault directory configured in `machine.lua` (`obsidian_vault`).
+- **Rex** - Installed on macOS for the `terminal` capability.
 
 ### Environment Variables
 
@@ -60,14 +60,14 @@ No external design mockups exist. Visual consistency across Neovim, Rex, Hammers
 
 ## Phase 1: Thick Cross-Platform Core (Shell, VCS, Secrets, Core CLI)
 
-**Goal:** Deliver the daily-driver terminal core—hand-crafted Zsh, JJ + Git, 1Password integration, and modern CLI ergonomics—with full layered local overrides.
+**Goal:** Deliver the daily-driver terminal core, hand-crafted Zsh, JJ + Git, 1Password integration, and modern CLI ergonomics, with full layered local overrides.
 
 | # | Deliverable | Description | Dependencies |
 |---|------------|-------------|--------------|
 | 1.1 | Hand-crafted Zsh | `dot_zshrc.tmpl`, `10-history.zsh` (`SHARE_HISTORY`, dedup, `HIST_IGNORE_SPACE`), `20-prompt.zsh` (JJ-first, Git fallback), `30-fzf.zsh` (`Ctrl-R` themed from `theme.lua`), `40-aliases.zsh`, and `local.d/` loader | 0.3 |
 | 1.2 | JJ + Git config | `jj/conf.d/{10-base,50-profile}.toml.tmpl` + minimal `dot_gitconfig.tmpl` with `[include]` / `[includeIf]` | 0.2 |
 | 1.3 | 1Password (`op`) & SSH | SSH config with `Include ~/.ssh/config.d/*`, 1Password SSH agent socket wiring, and `op` template verification | 0.2, 1.2 |
-| 1.4 | Core diagnostic probes | `cli/probes/{packages,shell,vcs,secrets}.lua` (PATH shadowing, `HISTFILE` writable, `op` auth, `SSH_AUTH_SOCK` verification) | 0.4, 1.1–1.3 |
+| 1.4 | Core diagnostic probes | `cli/probes/{packages,shell,vcs,secrets}.lua` (PATH shadowing, `HISTFILE` writable, `op` auth, `SSH_AUTH_SOCK` verification) | 0.4, 1.1-1.3 |
 
 **Exit criteria:**
 - `hyperfine 'zsh -i -c exit'` measures < 150ms.
@@ -125,9 +125,9 @@ No external design mockups exist. Visual consistency across Neovim, Rex, Hammers
 
 ## Future Phases (TODO)
 
-- **Phase 4 — Cross-Platform Expansion:** Linux (`adapters/linux/`: Rex server/WezTerm, Rofi/Vicinae, Kanata, native packages) and Windows (`adapters/windows/`: WezTerm/WSL2, Flow Launcher, Kanata, `winget`/`scoop`).
-- **Phase 5 — Interactive TUI:** Interactive terminal UI for `dotfiles status` and `dotfiles doctor` consuming the structured Lua/JSON engine, with filtering and one-key remediation.
-- **Phase 6 — Automated Tests & CI:** Unit test suite for `cli/lib/` and `cli/probes/` with mocked command runners, plus Lua linting (`stylua`/`luacheck`).
+- **Phase 4 - Cross-Platform Expansion:** Linux (`adapters/linux/`: Rex server/WezTerm, Rofi/Vicinae, Kanata, native packages) and Windows (`adapters/windows/`: WezTerm/WSL2, Flow Launcher, Kanata, `winget`/`scoop`).
+- **Phase 5 - Interactive TUI:** Interactive terminal UI for `dotfiles status` and `dotfiles doctor` consuming the structured Lua/JSON engine, with filtering and one-key remediation.
+- **Phase 6 - Automated Tests & CI:** Unit test suite for `cli/lib/` and `cli/probes/` with mocked command runners, plus Lua linting (`stylua`/`luacheck`).
 
 ---
 
@@ -140,7 +140,7 @@ Phase 0 (Foundation, Profiles, Theme, CLI Skeleton)
         ├── Phase 2B (Hammerspoon, Keymap, Alfred → Obsidian)
         └── Phase 3 (macOS Defaults + Interference Probes + --fix)
 
-Phase 4+ (Linux/Windows Adapters, TUI, CI) — TODO
+Phase 4+ (Linux/Windows Adapters, TUI, CI) - TODO
 ```
 
 **Critical path:** Phase 0 → Phase 1 → Phase 3 (Phase 2A and 2B run in parallel once Phase 1 is complete).
@@ -159,11 +159,11 @@ Phase 4+ (Linux/Windows Adapters, TUI, CI) — TODO
 
 | Phase | Estimated Effort | Notes |
 |-------|-----------------|-------|
-| Phase 0 | 2–3 hours | Repo plumbing, `chezmoi` root, `machine.lua`, `theme.lua`, CLI skeleton |
-| Phase 1 | 3–4 hours | Hand-crafted Zsh + JJ prompt, `fzf` history, JJ/Git layered configs, `op` wiring, core probes |
-| Phase 2 | 4–6 hours | Neovim, Rex, Hammerspoon `wm`, keymap, `note` script + Alfred trigger |
-| Phase 3 | 2–3 hours | Declarative `defaults.lua`, macOS interference probes, `--fix` flow |
-| **Total (v1 macOS)** | **~11–16 hours** | Single developer, incremental slices |
+| Phase 0 | 2-3 hours | Repo plumbing, `chezmoi` root, `machine.lua`, `theme.lua`, CLI skeleton |
+| Phase 1 | 3-4 hours | Hand-crafted Zsh + JJ prompt, `fzf` history, JJ/Git layered configs, `op` wiring, core probes |
+| Phase 2 | 4-6 hours | Neovim, Rex, Hammerspoon `wm`, keymap, `note` script + Alfred trigger |
+| Phase 3 | 2-3 hours | Declarative `defaults.lua`, macOS interference probes, `--fix` flow |
+| **Total (v1 macOS)** | **~11-16 hours** | Single developer, incremental slices |
 
 ---
 

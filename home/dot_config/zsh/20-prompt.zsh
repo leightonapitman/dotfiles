@@ -27,20 +27,22 @@ _prompt_find_up() {
 # Returns only the inner colored VCS text (empty if not in a JJ/Git repo).
 _prompt_vcs_body() {
   local accent_alt="${THEME_COLOR_ACCENT_ALT:-#bb9af7}"
+  local muted="${THEME_COLOR_MUTED:-#565f89}"
   local info="${THEME_COLOR_INFO:-#7dcfff}"
   local warn="${THEME_COLOR_WARN:-#e0af68}"
   local err="${THEME_COLOR_ERR:-#f7768e}"
 
   # 1. JJ-first (if inside a .jj repo and jj is available)
+  # Uses change_id.shortest(8).prefix() / .rest() in a single call for jj-log-style highlighting.
   if (( $+commands[jj] )) && _prompt_find_up ".jj"; then
     local jj_info
     jj_info="$(jj --no-pager --ignore-working-copy log -r @ --no-graph \
-      -T 'change_id.shortest(4) ++ "|" ++ bookmarks.join(",") ++ "|" ++ if(conflict, "!", "") ++ "|" ++ if(empty, "", "*")' \
+      -T 'change_id.shortest(8).prefix() ++ "|" ++ change_id.shortest(8).rest() ++ "|" ++ bookmarks.join(",") ++ "|" ++ if(conflict, "!", "") ++ "|" ++ if(empty, "", "*")' \
       2>/dev/null)"
     if [[ -n "$jj_info" ]]; then
-      local cid bms conflict dirty
-      IFS='|' read -r cid bms conflict dirty <<< "$jj_info"
-      local body="%F{${accent_alt}}${_PROMPT_ICON_JJ} ${cid}%f"
+      local cid_prefix cid_rest bms conflict dirty
+      IFS='|' read -r cid_prefix cid_rest bms conflict dirty <<< "$jj_info"
+      local body="%F{${accent_alt}}${_PROMPT_ICON_JJ} %B${cid_prefix}%b%f%F{${muted}}${cid_rest}%f"
       [[ -n "$bms" ]] && body+=" %F{${info}}(${bms})%f"
       [[ -n "$dirty" ]] && body+="%F{${warn}}*%f"
       [[ -n "$conflict" ]] && body+="%F{${err}}!%f"

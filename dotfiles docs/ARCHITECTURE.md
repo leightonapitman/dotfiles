@@ -1,9 +1,9 @@
-# Dotfiles — Technical Architecture
+# Dotfiles - Technical Architecture
 
 > **Version:** 1.0  
 > **Last updated:** 2026-11-25  
 > **Status:** Draft  
-> **Current scope:** Phase 0–3 — macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).
+> **Current scope:** Phase 0-3 - macOS personal + work profiles, capability-based architecture, `chezmoi` deployment, shared Lua theme/style tokens, hand-crafted Zsh + JJ/Git + Neovim + Rex + Hammerspoon + Alfred/Obsidian workflows + 1Password (`op`) secrets, macOS system defaults, and Lua `dotfiles` CLI (`status` / `doctor`).
 
 ---
 
@@ -419,9 +419,9 @@ return {
 
 ## 14. Future Architecture (TODO)
 
-- **Phase 4 — Cross-Platform Adapters:** Add `adapters/linux/` (Rex server / WezTerm, Rofi/Vicinae, Kanata, apt/pacman/Brew) and `adapters/windows/` (WezTerm or WSL2 Zsh, Flow Launcher, Kanata, `winget`/`scoop`).
-- **Phase 5 — Interactive TUI:** Build an interactive TUI renderer consuming `dotfiles doctor --json` and `dotfiles status --json` (with drill-down into findings and interactive one-key `--fix`).
-- **Phase 6 — Automated Tests & CI:** Lua unit tests for `cli/lib/` and `cli/probes/` with mocked command runners, plus template rendering tests in CI.
+- **Phase 4 - Cross-Platform Adapters:** Add `adapters/linux/` (Rex server / WezTerm, Rofi/Vicinae, Kanata, apt/pacman/Brew) and `adapters/windows/` (WezTerm or WSL2 Zsh, Flow Launcher, Kanata, `winget`/`scoop`).
+- **Phase 5 - Interactive TUI:** Build an interactive TUI renderer consuming `dotfiles doctor --json` and `dotfiles status --json` (with drill-down into findings and interactive one-key `--fix`).
+- **Phase 6 - Automated Tests & CI:** Lua unit tests for `cli/lib/` and `cli/probes/` with mocked command runners, plus template rendering tests in CI.
 
 ---
 

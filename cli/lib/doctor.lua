@@ -1,6 +1,6 @@
 -- `dotfiles doctor` orchestrator.
 -- Runs modular diagnostic probes with pcall isolation, respects profile/external boundaries,
--- supports --json, --cap <name>, --strict, and safe --fix remediation.
+-- supports --json, --cap <name>, --strict, and safe --fix remediation with re-verification.
 
 local capabilities = require("capabilities")
 local format = require("format")
@@ -14,8 +14,9 @@ local PROBE_MODULES = {
   "shell",
   "vcs",
   "secrets",
-  -- Phase 3 probes:
-  -- "macos_defaults", "macos_permissions", "macos_hotkeys",
+  "macos_defaults",
+  "macos_permissions",
+  "macos_hotkeys",
 }
 
 local function load_probe(name)
@@ -26,7 +27,7 @@ local function load_probe(name)
   return nil
 end
 
-function M.run(ctx, opts)
+local function run_probes(ctx, opts)
   local cfg = ctx.machine
   local findings = {}
 
@@ -51,9 +52,8 @@ function M.run(ctx, opts)
       local cap = probe.capability or "core"
       local cap_cfg = cfg.capabilities[cap]
       local cap_disabled = cap_cfg and cap_cfg.mode == "disabled"
-      local matches_filter = (not opts.cap) or (opts.cap == cap)
 
-      if matches_filter and not cap_disabled then
+      if not cap_disabled then
         local ok, results = pcall(probe.run, ctx)
         if ok and type(results) == "table" then
           for _, finding in ipairs(results) do
@@ -61,7 +61,7 @@ function M.run(ctx, opts)
               table.insert(findings, finding)
             end
           end
-        else
+        elseif (not opts.cap) or (opts.cap == cap) then
           table.insert(findings, {
             id = "probe." .. name .. ".error",
             capability = cap,
@@ -74,22 +74,36 @@ function M.run(ctx, opts)
     end
   end
 
-  -- Optional safe auto-remediation (--fix), never mutating external capabilities.
+  return findings
+end
+
+function M.run(ctx, opts)
+  local cfg = ctx.machine
+  local findings = run_probes(ctx, opts)
+
+  -- Optional safe auto-remediation (--fix), never mutating external capabilities, then re-verify.
   if opts.fix then
+    local ran_any_fix = false
+    local blocked_notes = {}
+
     for _, f in ipairs(findings) do
-      if (f.status == "warn" or f.status == "fail") and f.auto_fixable and f.fix_cmd then
+      if (f.status == "warn" or f.status == "fail") and f.fix_cmd then
         local cap_cfg = cfg.capabilities[f.capability]
         if cap_cfg and cap_cfg.mode == "external" then
-          f.hint = "ERR_EXTERNAL_MUTATION_BLOCKED: capability is external (company/MDM-managed); skipping --fix"
-        else
-          local fix_res = runner.exec(f.fix_cmd)
-          if fix_res.ok then
-            f.status = "ok"
-            f.summary = f.summary .. " (fixed)"
-          else
-            f.hint = "Auto-fix failed: " .. fix_res.output
-          end
+          blocked_notes[f.id] = "ERR_EXTERNAL_MUTATION_BLOCKED: capability is external (company/MDM-managed); skipping --fix"
+        elseif f.auto_fixable then
+          runner.exec(f.fix_cmd)
+          ran_any_fix = true
         end
+      end
+    end
+
+    if ran_any_fix then
+      findings = run_probes(ctx, opts)
+    end
+    for _, f in ipairs(findings) do
+      if blocked_notes[f.id] then
+        f.hint = blocked_notes[f.id]
       end
     end
   end
