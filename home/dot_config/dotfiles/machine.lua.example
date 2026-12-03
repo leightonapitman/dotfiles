@@ -12,6 +12,14 @@ return {
   theme = "tokyonight",
   obsidian_vault = os.getenv("HOME") .. "/Documents/Vault",
 
+  -- Zsh prompt (read by theme-export on each new shell; values shown are the defaults):
+  prompt_settings = {
+    max_directories = 5,            -- trailing folders shown in the path; 0 = no cap
+    show_profile_icon = true,       -- leading work/personal icon pill
+    command_duration_threshold = 3, -- show "took Ns" for commands at least this long; 0 = off
+    show_host_on_ssh = true,        -- show user@host when connected over SSH
+  },
+
   -- Override any defaults from shared/capabilities.lua PRESETS:
   capabilities = {
     -- Example work laptop overrides:

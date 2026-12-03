@@ -2,6 +2,7 @@
 *.local
 *.local.*
 machine.lua
+!/cli/lib/machine.lua
 .env
 .env.*
 !.env.example

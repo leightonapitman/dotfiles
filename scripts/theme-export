@@ -10,7 +10,11 @@ local function script_dir()
   return "."
 end
 
-local root = script_dir():match("^(.*)/[^/]+$") or "."
+-- Prefer $DOTFILES_DIR: this script usually runs through a ~/.local/bin symlink, so its own path is not the repo.
+local root = os.getenv("DOTFILES_DIR")
+if not root or root == "" then
+  root = script_dir():match("^(.*)/[^/]+$") or "."
+end
 package.path = root .. "/shared/?.lua;" .. root .. "/cli/lib/?.lua;" .. package.path
 
 local theme = require("theme")
@@ -58,6 +62,31 @@ elseif mode == "zsh" then
   io.write(string.format("export THEME_COLOR_WARN=%q\n", c.warn))
   io.write(string.format("export THEME_COLOR_ERR=%q\n", c.err))
   io.write(string.format("export THEME_COLOR_INFO=%q\n", c.info))
+
+  -- Prompt settings from machine.lua `prompt_settings`, over these defaults.
+  local machine = theme.machine_config()
+  local prompt = {
+    max_directories = 5,
+    show_profile_icon = true,
+    command_duration_threshold = 3,
+    show_host_on_ssh = true,
+  }
+  if type(machine.prompt_settings) == "table" then
+    for key in pairs(prompt) do
+      if machine.prompt_settings[key] ~= nil then
+        prompt[key] = machine.prompt_settings[key]
+      end
+    end
+  end
+  local function flag(value)
+    return value and "1" or "0"
+  end
+  local profile = machine.profile == "work" and "work" or "personal"
+  io.write(string.format("export DOTFILES_PROMPT_PROFILE=%q\n", profile))
+  io.write(string.format("export DOTFILES_PROMPT_MAX_DIRECTORIES=%d\n", tonumber(prompt.max_directories) or 5))
+  io.write(string.format("export DOTFILES_PROMPT_SHOW_PROFILE_ICON=%s\n", flag(prompt.show_profile_icon)))
+  io.write(string.format("export DOTFILES_PROMPT_COMMAND_DURATION_THRESHOLD=%d\n", tonumber(prompt.command_duration_threshold) or 3))
+  io.write(string.format("export DOTFILES_PROMPT_SHOW_HOST_ON_SSH=%s\n", flag(prompt.show_host_on_ssh)))
 elseif mode == "ghostty" then
   -- Ghostty theme format (also natively importable into Rex via Settings -> Themes -> Import Theme)
   io.write("# Generated from shared/themes/" .. t.name .. ".lua\n")

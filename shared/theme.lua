@@ -17,28 +17,33 @@ local function get_shared_dir()
   return "."
 end
 
-local function read_machine_theme()
+--- Returns the table from ~/.config/dotfiles/machine.lua, or {} when it is missing or invalid.
+function M.machine_config()
   local home = os.getenv("HOME") or ""
   local cfg_path = os.getenv("DOTFILES_MACHINE_CONFIG") or (home .. "/.config/dotfiles/machine.lua")
   local f = io.open(cfg_path, "r")
   if not f then
-    return nil
+    return {}
   end
   f:close()
   local ok, chunk = pcall(loadfile, cfg_path)
   if not ok or not chunk then
-    return nil
+    return {}
   end
   local ran, tbl = pcall(chunk)
-  if ran and type(tbl) == "table" and type(tbl.theme) == "string" then
-    return tbl.theme
+  if ran and type(tbl) == "table" then
+    return tbl
   end
-  return nil
+  return {}
 end
 
 --- Load a named theme from shared/themes/<name>.lua.
 function M.load(name)
-  local theme_name = name or os.getenv("DOTFILES_THEME") or read_machine_theme() or "tokyonight"
+  local machine_theme = M.machine_config().theme
+  if type(machine_theme) ~= "string" then
+    machine_theme = nil
+  end
+  local theme_name = name or os.getenv("DOTFILES_THEME") or machine_theme or "tokyonight"
   local shared_dir = get_shared_dir()
   local path = string.format("%s/themes/%s.lua", shared_dir, theme_name)
   local chunk, err = loadfile(path)
