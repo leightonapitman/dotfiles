@@ -6,23 +6,36 @@ local M = {}
 
 M.capability = "secrets"
 
-local function check_ssh_agent(findings, label, expected_sock, enable_hint)
-  local sock_exists = runner.exec("test -S " .. runner.quote(expected_sock)).ok
+local function check_ssh_agent(findings, label, candidate_socks, enable_hint)
+  local socks = type(candidate_socks) == "table" and candidate_socks or { candidate_socks }
   local current_sock = os.getenv("SSH_AUTH_SOCK") or ""
+  local active_sock = nil
+  local matched_sock = nil
 
-  if not sock_exists then
+  for _, path in ipairs(socks) do
+    if runner.exec("test -S " .. runner.quote(path)).ok then
+      if not active_sock then
+        active_sock = path
+      end
+      if current_sock == path then
+        matched_sock = path
+      end
+    end
+  end
+
+  if not active_sock then
     table.insert(findings, {
       id = "secrets.ssh_agent.socket",
       capability = "secrets",
       status = "warn",
       summary = label .. " SSH agent socket not found",
-      expected = expected_sock,
+      expected = table.concat(socks, " or "),
       actual = "missing",
       cause = label .. " SSH Agent is disabled or the desktop app is not running",
       hint = enable_hint,
       auto_fixable = false,
     })
-  elseif current_sock == expected_sock then
+  elseif matched_sock then
     table.insert(findings, {
       id = "secrets.ssh_agent.socket",
       capability = "secrets",
@@ -36,10 +49,10 @@ local function check_ssh_agent(findings, label, expected_sock, enable_hint)
       capability = "secrets",
       status = "warn",
       summary = "SSH_AUTH_SOCK is not pointing to " .. label .. " SSH agent",
-      expected = expected_sock,
+      expected = active_sock,
       actual = current_sock ~= "" and current_sock or "(unset)",
       cause = "macOS default ssh-agent or a shell script overrode SSH_AUTH_SOCK",
-      hint = "Ensure 05-secrets.zsh is sourced and no local script overwrites SSH_AUTH_SOCK",
+      hint = "Ensure 05-secrets.zsh is sourced (`dotfiles apply && exec zsh`) and no local script overwrites SSH_AUTH_SOCK",
       auto_fixable = false,
     })
   end
@@ -103,8 +116,11 @@ local function probe_bitwarden(ctx, cap_cfg, findings)
     check_ssh_agent(
       findings,
       "Bitwarden",
-      home .. "/.bitwarden-ssh-agent.sock",
-      "Enable Bitwarden Desktop → Settings → Enable SSH agent"
+      {
+        home .. "/.bitwarden-ssh-agent.sock",
+        home .. "/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock",
+      },
+      "Enable Bitwarden Desktop -> Settings -> Enable SSH agent"
     )
   end
 end
