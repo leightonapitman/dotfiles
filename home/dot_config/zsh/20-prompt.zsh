@@ -11,8 +11,8 @@ _PROMPT_ICON_JJ="󱗆"
 _PROMPT_ICON_GIT=""
 _PROMPT_ICON_WORK=""     # nf-fa-briefcase (U+F0B1)
 _PROMPT_ICON_PERSONAL="" # nf-fa-home (U+F015)
-_PROMPT_ICON_BOOKMARK="󰃀"        # nf-md-bookmark (U+F00C0): bookmark on @
-_PROMPT_ICON_BOOKMARK_PARENT="󰃃" # nf-md-bookmark_outline (U+F00C3): bookmark on parent
+_PROMPT_ICON_BOOKMARK="󰃀"          # nf-md-bookmark (U+F00C0): @ is the tip of a local bookmark
+_PROMPT_ICON_BOOKMARK_ANCESTOR="󰃃" # nf-md-bookmark_outline (U+F00C3): @ is a mutable ancestor of a local bookmark
 
 # Fast ancestor check in pure Zsh so we never spawn jj/git outside a repo.
 # On success, sets REPLY to the directory that contains the target.
@@ -39,11 +39,11 @@ _prompt_vcs_body() {
 
   # 1. JJ-first (if inside a .jj repo and jj is available)
   # Uses change_id.shortest(8).prefix() / .rest() in a single call for jj-log-style highlighting.
-  # Bookmark marker: "@" when @ has a local bookmark, "-" when only a parent does.
+  # Bookmark marker: "@" when @ has a local bookmark, "-" when @ is a mutable ancestor of one.
   if (( $+commands[jj] )) && _prompt_find_up ".jj"; then
     local jj_info
     jj_info="$(jj --no-pager --ignore-working-copy log -r @ --no-graph \
-      -T 'change_id.shortest(8).prefix() ++ "|" ++ change_id.shortest(8).rest() ++ "|" ++ if(local_bookmarks.len() > 0, "@", if(parents.any(|c| c.local_bookmarks().len() > 0), "-", "")) ++ "|" ++ if(conflict, "!", "") ++ "|" ++ if(empty, "", "*")' \
+      -T 'change_id.shortest(8).prefix() ++ "|" ++ change_id.shortest(8).rest() ++ "|" ++ if(local_bookmarks.len() > 0, "@", if(self.contained_in("::bookmarks() & mutable()"), "-", "")) ++ "|" ++ if(conflict, "!", "") ++ "|" ++ if(empty, "", "*")' \
       2>/dev/null)"
     if [[ -n "$jj_info" ]]; then
       local cid_prefix cid_rest bookmark conflict dirty
@@ -52,7 +52,7 @@ _prompt_vcs_body() {
       [[ -n "$dirty" ]] && body+="%F{${muted}}*%f"
       [[ -n "$conflict" ]] && body+="%F{${err}}!%f"
       [[ "$bookmark" == "@" ]] && body+=" %F{${accent_alt}}${_PROMPT_ICON_BOOKMARK}%f"
-      [[ "$bookmark" == "-" ]] && body+=" %F{${accent_alt}}${_PROMPT_ICON_BOOKMARK_PARENT}%f"
+      [[ "$bookmark" == "-" ]] && body+=" %F{${accent_alt}}${_PROMPT_ICON_BOOKMARK_ANCESTOR}%f"
       printf '%s' "$body"
       return
     fi

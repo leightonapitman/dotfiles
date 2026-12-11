@@ -1,4 +1,4 @@
--- Rex terminal workspace Lua configuration (~/.config/rex/init.lua).
+-- Rex 1.0.0 terminal workspace Lua configuration (~/.config/rex/init.lua).
 -- Keybindings mirror Herdr's default Ctrl+b prefix workflow.
 -- Validate & reload after edits:
 --   rex config check
@@ -28,19 +28,24 @@ if rex and rex.bind then
   bind_prefix("k", "pane.focus", { direction = "up" })
   bind_prefix("l", "pane.focus", { direction = "right" })
 
-  -- Pane lifecycle & zoom
+  -- Pane lifecycle, rename & zoom
   bind_prefix("x", "pane.close")
   bind_prefix("z", "pane.zoom")
+  bind_prefix("shift+p", "pane.rename")
 
-  -- Tabs (matches Herdr: c = new, shift+x = close, n/p = next/prev, 1..9 = select)
-  bind_prefix("c", "tab.new")
-  bind_prefix("shift+x", "tab.close")
-  bind_prefix("n", "tab.next")
-  bind_prefix("p", "tab.prev")
+  -- Tabs (matches Herdr: c = new, shift+x = close, shift+t = rename, n/p = next/prev, 1..9 = goto)
+  bind_prefix("c", "client.tab.new")
+  bind_prefix("shift+x", "client.tab.close")
+  bind_prefix("shift+t", "client.tab.rename")
+  bind_prefix("n", "client.tab.next")
+  bind_prefix("p", "client.tab.previous")
   for i = 1, 9 do
-    bind_prefix(tostring(i), "tab.select", { index = i })
+    bind_prefix(tostring(i), "client.tab.goto", { index = i })
   end
 
-  -- Session / workspace switcher (matches Herdr: w = workspace picker)
+  -- Sessions, sidebar, settings & config reload (matches Herdr defaults)
   bind_prefix("w", "session.switch")
+  bind_prefix("b", "client.sidebar.toggle")
+  bind_prefix("s", "client.settings")
+  bind_prefix("shift+r", "client.config.reload")
 end
