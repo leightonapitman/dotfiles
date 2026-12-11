@@ -4,6 +4,7 @@
 .hammerspoon/**
 .config/rex/**
 run_onchange_after_macos-defaults.sh
+run_onchange_after_rex-settings.sh
 {{- end }}
 
 {{- if not .capabilities.hammerspoon }}
@@ -12,6 +13,7 @@ run_onchange_after_macos-defaults.sh
 
 {{- if not .capabilities.rex }}
 .config/rex/**
+run_onchange_after_rex-settings.sh
 {{- end }}
 
 {{- if not .capabilities.macos_defaults }}
