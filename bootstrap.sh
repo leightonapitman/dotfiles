@@ -45,6 +45,7 @@ mkdir -p "$HOME/.local/bin"
 ln -sf "$DOTFILES_DIR/cli/bin/dotfiles" "$HOME/.local/bin/dotfiles"
 ln -sf "$DOTFILES_DIR/scripts/theme-export" "$HOME/.local/bin/theme-export"
 ln -sf "$DOTFILES_DIR/scripts/note" "$HOME/.local/bin/note"
+ln -sf "$DOTFILES_DIR/scripts/apply-rex-settings" "$HOME/.local/bin/apply-rex-settings"
 
 log "Initializing chezmoi from $DOTFILES_DIR..."
 chezmoi init --source "$DOTFILES_DIR"

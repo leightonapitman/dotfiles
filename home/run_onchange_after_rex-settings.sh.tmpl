@@ -1,0 +1,22 @@
+{{- if and (eq .chezmoi.os "darwin") .capabilities.rex -}}
+{{- $machineCfg := env "DOTFILES_MACHINE_CONFIG" | default (joinPath .chezmoi.homeDir ".config/dotfiles/machine.lua") -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Triggered automatically by chezmoi whenever theme tokens, machine.lua, or Rex init.lua change.
+# theme.lua hash: {{ include "../shared/theme.lua" | sha256sum }}
+# tokyonight.lua hash: {{ include "../shared/themes/tokyonight.lua" | sha256sum }}
+# rex init.lua hash: {{ include "dot_config/rex/init.lua" | sha256sum }}
+{{- if stat $machineCfg }}
+# machine.lua hash: {{ include $machineCfg | sha256sum }}
+{{- end }}
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+DOTFILES_DIR="{{ .chezmoi.workingTree }}"
+
+if command -v luajit >/dev/null 2>&1; then
+  luajit "$DOTFILES_DIR/scripts/apply-rex-settings"
+else
+  echo "[rex-settings] luajit not found; skipping Rex settings sync" >&2
+fi
+{{- end }}

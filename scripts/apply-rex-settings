@@ -1,0 +1,130 @@
+#!/usr/bin/env luajit
+-- Syncs Rex 1.0.0 font, ligatures, theme export, and config reload from shared/theme.lua.
+-- Safe to run when Rex is not open (writes ~/.config/rex/theme.ghostty and skips live client calls).
+
+local function resolve_dotfiles_dir()
+  local env_dir = os.getenv("DOTFILES_DIR")
+  if env_dir and env_dir ~= "" then
+    return env_dir
+  end
+  local src = debug.getinfo(1, "S").source
+  local path = src:sub(1, 1) == "@" and src:sub(2) or arg[0]
+  -- Follow symlink if invoked via ~/.local/bin/apply-rex-settings
+  local h = io.popen(
+    "readlink -f '" .. path .. "' 2>/dev/null || python3 -c \"import os,sys;print(os.path.realpath(sys.argv[1]))\" '" .. path .. "' 2>/dev/null"
+  )
+  if h then
+    local resolved = (h:read("*a") or ""):gsub("%s+$", "")
+    h:close()
+    if resolved ~= "" then
+      path = resolved
+    end
+  end
+  return path:match("^(.*)/scripts/[^/]+$") or "."
+end
+
+local root = resolve_dotfiles_dir()
+package.path = table.concat({
+  root .. "/shared/?.lua",
+  root .. "/cli/lib/?.lua",
+  package.path,
+}, ";")
+
+local runner = require("runner")
+local machine = require("machine")
+local theme = require("theme")
+
+-- Respect machine.lua ownership mode (never mutate when disabled or external).
+local cfg = select(1, machine.load())
+if cfg then
+  local term_cfg = cfg.capabilities and cfg.capabilities.terminal
+  if term_cfg and (term_cfg.mode ~= "managed" or term_cfg.adapter ~= "rex") then
+    io.write(string.format("[rex-settings] Skipping (terminal=%s, mode=%s)\n", tostring(term_cfg.adapter), tostring(term_cfg.mode)))
+    os.exit(0)
+  end
+end
+
+local t, err = theme.load()
+if not t then
+  io.stderr:write("[rex-settings] Failed to load theme: " .. tostring(err) .. "\n")
+  os.exit(1)
+end
+
+local home = os.getenv("HOME") or ""
+local rex_dir = home .. "/.config/rex"
+local theme_file = rex_dir .. "/theme.ghostty"
+
+-- 1. Always export the Ghostty-format theme file from shared/theme.lua.
+runner.exec("mkdir -p " .. runner.quote(rex_dir))
+local export_cmd = string.format(
+  "%s %s ghostty %s > %s",
+  runner.quote(runner.which("luajit") or "luajit"),
+  runner.quote(root .. "/scripts/theme-export"),
+  runner.quote(t.name),
+  runner.quote(theme_file)
+)
+local exp = runner.exec(export_cmd)
+if not exp.ok then
+  io.stderr:write("[rex-settings] Failed to export theme: " .. exp.output .. "\n")
+  os.exit(1)
+end
+io.write(string.format("[rex-settings] Exported theme %q to %s\n", t.name, theme_file))
+
+-- 2. Locate Rex CLI.
+local rex_bin = runner.which("rex")
+if not rex_bin and runner.exec("test -x /Applications/Rex.app/Contents/MacOS/rex").ok then
+  rex_bin = "/Applications/Rex.app/Contents/MacOS/rex"
+end
+if not rex_bin then
+  io.write("[rex-settings] rex CLI not found; skipping live settings sync.\n")
+  os.exit(0)
+end
+
+-- Only run live client actions if Rex.app is currently running.
+if not runner.exec("pgrep -x Rex").ok then
+  io.write("[rex-settings] Rex app is not running; open Rex and re-run `apply-rex-settings` to sync font/ligatures.\n")
+  os.exit(0)
+end
+
+local applied = 0
+local failures = 0
+
+local function rex_do(action, arg_str)
+  local cmd = runner.quote(rex_bin) .. " do " .. runner.quote(action)
+  if arg_str and arg_str ~= "" then
+    cmd = cmd .. " " .. arg_str
+  end
+  local res = runner.exec(cmd)
+  if not res.ok then
+    io.stderr:write(string.format("[rex-settings] Failed (%s): %s\n", action, res.output))
+    failures = failures + 1
+    return false
+  end
+  applied = applied + 1
+  return true
+end
+
+if t.font and t.font.family then
+  rex_do("client.setting.terminal.typography.font", "value=" .. runner.quote(t.font.family))
+end
+if t.font and t.font.size then
+  rex_do("client.setting.terminal.typography.size", "value=" .. tostring(t.font.size))
+end
+if t.font and t.font.line_height then
+  rex_do("client.setting.terminal.typography.line_height", "value=" .. tostring(t.font.line_height))
+end
+rex_do("client.setting.terminal.advanced_fonts.ligatures", "value=true")
+rex_do("client.theme.import", "path=" .. runner.quote(theme_file))
+
+local reload = runner.exec(runner.quote(rex_bin) .. " config reload")
+if not reload.ok then
+  io.stderr:write("[rex-settings] Failed (rex config reload): " .. reload.output .. "\n")
+  failures = failures + 1
+end
+
+if failures > 0 then
+  io.stderr:write(string.format("[rex-settings] Completed with %d failure(s) (%d applied).\n", failures, applied))
+  os.exit(1)
+end
+
+io.write(string.format("[rex-settings] Synced %d Rex settings (font=%s, ligatures=on, theme=%s) and reloaded config.\n", applied, t.font.family, t.name))
