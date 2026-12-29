@@ -1,0 +1,296 @@
+#!/usr/bin/env luajit
+-- Portable countdown timer CLI with Hammerspoon 2 menu bar integration & Alfred Script Filter support.
+--
+-- Supported duration formats:
+--   15           -> 15 minutes
+--   1.5          -> 1 minute 30 seconds
+--   15:30        -> 15 minutes 30 seconds (MM:SS)
+--   5:30:30      -> 5 hours 30 minutes 30 seconds (HH:MM:SS)
+-- Optional trailing label:
+--   timer 15:30 pasta
+--   timer 1.5 "steep tea"
+--
+-- Usage:
+--   timer <duration> [label...]   Start timer (via Hammerspoon 2 if running, else background fallback)
+--   timer --alfred [query...]     Emit Alfred Script Filter JSON with live duration/finish preview
+--   timer --parse <query...>      Print "<seconds>\t<label>" (useful for testing/scripting)
+
+local function resolve_dotfiles_dir()
+  local env_dir = os.getenv("DOTFILES_DIR")
+  if env_dir and env_dir ~= "" then
+    return env_dir
+  end
+  local src = debug.getinfo(1, "S").source
+  local path = src:sub(1, 1) == "@" and src:sub(2) or arg[0]
+  local h = io.popen(
+    "readlink -f '" .. path .. "' 2>/dev/null || python3 -c \"import os,sys;print(os.path.realpath(sys.argv[1]))\" '" .. path .. "' 2>/dev/null"
+  )
+  if h then
+    local resolved = (h:read("*a") or ""):gsub("%s+$", "")
+    h:close()
+    if resolved ~= "" then
+      path = resolved
+    end
+  end
+  return path:match("^(.*)/scripts/[^/]+$") or "."
+end
+
+local root = resolve_dotfiles_dir()
+package.path = table.concat({
+  root .. "/shared/?.lua",
+  root .. "/cli/lib/?.lua",
+  package.path,
+}, ";")
+
+local json = require("json")
+local runner = require("runner")
+
+local function trim(s)
+  return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function url_encode(str)
+  return (str:gsub("([^%w%-_%.~])", function(c)
+    return string.format("%%%02X", c:byte())
+  end))
+end
+
+--- Parse a duration token into integer seconds (>= 1), or nil + error message.
+local function parse_duration(token)
+  if not token or token == "" then
+    return nil, "empty duration"
+  end
+
+  -- HH:MM:SS
+  local h_str, m_str, s_str = token:match("^(%d+):(%d+):(%d+)$")
+  if h_str then
+    local h, m, s = tonumber(h_str), tonumber(m_str), tonumber(s_str)
+    if m >= 60 or s >= 60 then
+      return nil, "minutes and seconds must be < 60 in HH:MM:SS"
+    end
+    local total = h * 3600 + m * 60 + s
+    if total < 1 then
+      return nil, "duration must be at least 1 second"
+    end
+    return total, nil
+  end
+
+  -- MM:SS
+  local mm_str, ss_str = token:match("^(%d+):(%d+)$")
+  if mm_str then
+    local m, s = tonumber(mm_str), tonumber(ss_str)
+    if s >= 60 then
+      return nil, "seconds must be < 60 in MM:SS"
+    end
+    local total = m * 60 + s
+    if total < 1 then
+      return nil, "duration must be at least 1 second"
+    end
+    return total, nil
+  end
+
+  -- Integer or decimal minutes (e.g. 15, 1.5, .5)
+  if token:match("^%d+%.?%d*$") or token:match("^%.%d+$") then
+    local mins = tonumber(token)
+    if not mins or mins <= 0 then
+      return nil, "duration must be greater than 0"
+    end
+    local total = math.floor(mins * 60 + 0.5)
+    if total < 1 then
+      return nil, "duration must be at least 1 second"
+    end
+    return total, nil
+  end
+
+  return nil, "unrecognized duration format: " .. token
+end
+
+--- Parse "<duration> [label...]" into seconds, label, err.
+local function parse_query(query)
+  query = trim(query)
+  if query == "" then
+    return nil, "", "empty query"
+  end
+  local token, rest = query:match("^(%S+)%s*(.*)$")
+  local secs, err = parse_duration(token)
+  if not secs then
+    return nil, "", err
+  end
+  return secs, trim(rest), nil
+end
+
+local function format_duration(total)
+  local h = math.floor(total / 3600)
+  local m = math.floor((total % 3600) / 60)
+  local s = total % 60
+  local parts = {}
+  if h > 0 then
+    table.insert(parts, tostring(h) .. "h")
+  end
+  if m > 0 then
+    table.insert(parts, tostring(m) .. "m")
+  end
+  if s > 0 or #parts == 0 then
+    table.insert(parts, tostring(s) .. "s")
+  end
+  return table.concat(parts, " ")
+end
+
+local function format_finish_time(total)
+  local target = os.time() + total
+  local formatted = os.date("%I:%M:%S %p", target)
+  return (formatted:gsub("^0", ""))
+end
+
+local function is_macos()
+  local res = runner.exec("uname -s")
+  return res.ok and trim(res.output) == "Darwin"
+end
+
+local function hammerspoon2_running()
+  if not is_macos() then
+    return false
+  end
+  return runner.exec("pgrep -x 'Hammerspoon 2' || pgrep -x Hammerspoon2").ok
+end
+
+local function trigger_hammerspoon2(seconds, label)
+  -- Prefer `hs2` IPC when available so we can verify a timer ID was actually created.
+  local hs_bin = runner.which("hs2")
+  if hs_bin then
+    local js = string.format(
+      "(globalThis.dotfilesTimer && typeof globalThis.dotfilesTimer.start === 'function') ? globalThis.dotfilesTimer.start(%d, %s) : null",
+      seconds,
+      json.encode(label)
+    )
+    local res = runner.exec("printf '%s\\n' " .. runner.quote(js) .. " | " .. runner.quote(hs_bin))
+    if res.ok and trim(res.output):match("^%d+$") then
+      return true, trim(res.output)
+    end
+    return false, res.output ~= "" and res.output or "hs2 did not return a timer ID"
+  end
+
+  local url = "hammerspoon2://timer?seconds=" .. tostring(seconds)
+  if label ~= "" then
+    url = url .. "&label=" .. url_encode(label)
+  end
+  local res = runner.exec("open -g " .. runner.quote(url))
+  return res.ok, res.output
+end
+
+local function spawn_background_fallback(seconds, label)
+  local title = label ~= "" and ("Timer done: " .. label) or "Timer done"
+  local body = format_duration(seconds) .. " elapsed"
+  local notify_cmd
+  if is_macos() then
+    local script = "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
+    notify_cmd = string.format(
+      "osascript -e %s -- %s %s && (afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || true)",
+      runner.quote(script),
+      runner.quote(title),
+      runner.quote(body)
+    )
+  else
+    notify_cmd = string.format("notify-send %s %s 2>/dev/null || true", runner.quote(title), runner.quote(body))
+  end
+
+  local bg = string.format("nohup sh -c %s </dev/null >/dev/null 2>&1 &", runner.quote("sleep " .. tostring(seconds) .. " && " .. notify_cmd))
+  os.execute(bg)
+end
+
+local function cmd_start(query)
+  local seconds, label, err = parse_query(query)
+  if not seconds then
+    io.stderr:write("timer: " .. tostring(err) .. "\n")
+    os.exit(1)
+  end
+
+  local dur = format_duration(seconds)
+  local ends = format_finish_time(seconds)
+  local suffix = label ~= "" and (" (" .. label .. ")") or ""
+
+  if hammerspoon2_running() then
+    local ok, out = trigger_hammerspoon2(seconds, label)
+    if ok then
+      io.write(string.format("Started %s timer%s — ends at %s\n", dur, suffix, ends))
+      return
+    end
+    io.stderr:write("[timer] Hammerspoon 2 trigger failed (" .. tostring(out) .. "); falling back to background timer\n")
+  end
+
+  spawn_background_fallback(seconds, label)
+  io.write(string.format("Started %s background timer%s — ends at %s\n", dur, suffix, ends))
+end
+
+local function cmd_alfred(query)
+  query = trim(query)
+  local items = {}
+
+  if query == "" then
+    table.insert(items, {
+      title = "Start a timer",
+      subtitle = "Examples: 15 (min)  ·  1.5 (1m 30s)  ·  15:30  ·  5:30:30 [label]",
+      valid = false,
+    })
+  else
+    local seconds, label, err = parse_query(query)
+    if seconds then
+      local dur = format_duration(seconds)
+      local ends = format_finish_time(seconds)
+      local title = label ~= "" and string.format("Start %s timer — %s", dur, label) or string.format("Start %s timer", dur)
+      table.insert(items, {
+        title = title,
+        subtitle = "Ends at " .. ends .. "  (" .. tostring(seconds) .. "s)",
+        arg = query,
+        valid = true,
+      })
+    else
+      table.insert(items, {
+        title = "Invalid timer: " .. query,
+        subtitle = tostring(err) .. "  ·  Try 15, 1.5, 15:30, or 5:30:30 [label]",
+        valid = false,
+      })
+    end
+  end
+
+  io.write(json.encode({ items = items }) .. "\n")
+end
+
+local function join_args(start_idx)
+  local parts = {}
+  for i = start_idx, #arg do
+    table.insert(parts, arg[i])
+  end
+  return table.concat(parts, " ")
+end
+
+local function usage()
+  io.write([[Usage:
+  timer <duration> [label...]   Start a countdown timer
+  timer --alfred [query...]     Output Alfred Script Filter JSON
+  timer --parse <query...>      Print "<seconds>\t<label>"
+
+Formats:
+  15             15 minutes
+  1.5            1 minute 30 seconds
+  15:30          15 minutes 30 seconds (MM:SS)
+  5:30:30        5 hours 30 minutes 30 seconds (HH:MM:SS)
+]])
+end
+
+local cmd = arg[1]
+if not cmd or cmd == "-h" or cmd == "--help" then
+  usage()
+  os.exit(cmd and 0 or 1)
+elseif cmd == "--alfred" then
+  cmd_alfred(join_args(2))
+elseif cmd == "--parse" then
+  local seconds, label, err = parse_query(join_args(2))
+  if not seconds then
+    io.stderr:write("timer: " .. tostring(err) .. "\n")
+    os.exit(1)
+  end
+  io.write(string.format("%d\t%s\n", seconds, label))
+else
+  cmd_start(join_args(1))
+end

@@ -17,9 +17,10 @@ My personal, capability-based developer environment configs built for macOS (sup
 | **Editor** | Neovim (LazyVim) | Synced to `shared/theme.lua` + optional untracked `local.lua` |
 | **Shell** | `SHARE_HISTORY`, `fzf` `Ctrl-R`, native command highlighting |
 | **Secrets** | Bitwarden (`personal`) / 1Password (`work`) | Swappable `secrets` capability with SSH agent wiring |
-| **Window Manager** | Hammerspoon | Lua window snapping (`wm.lua`) and app/note hotkeys (`hotkeys.lua`) |
+| **Window Manager** | Hammerspoon 2 | JavaScript (`~/.config/Hammerspoon2/`) window snapping, hotkeys, and menu bar timer |
 | **Keymap** | Kanata | Cross-platform `.kbd` (Caps Lock: tap for `Esc`, hold for `LCtrl`) |
-| **Notes & Launcher** | Obsidian + Alfred | Portable `~/.local/bin/note` script; Alfred acts only as a thin trigger |
+| **Notes & Launcher** | Obsidian + Alfred 6 | Portable `~/.local/bin/{note,todo,timer,obs}` CLIs; Alfred `#` actions act as thin triggers |
+| **Markdown Viewer** | MDHero | Default standalone macOS `.md` viewer (`mdh <file.md>`) with Quick Look support |
 | **Packages / Runtimes** | Homebrew + `mise` | Split `Brewfile.{core,personal,work}` and global `mise` tools |
 | **System Defaults** | Declarative `defaults.lua` | Applies macOS key repeat, press-and-hold, trackpad, Finder, and Dock settings and detects drift |
 
@@ -84,6 +85,10 @@ dotfiles doctor
 | `dotfiles theme [name]` | Inspects the active or named theme from `shared/themes/` |
 | `theme-export [zsh\|fzf\|ghostty\|json]` | Exports active theme tokens for non-Lua tools (use `ghostty` to import into Rex) |
 | `note "text"` / `note --inbox "text"` / `note --open` | Appends timestamped Markdown bullets to your Obsidian vault |
+| `todo [list\|add\|done\|open]` | Manages Obsidian `Todos.md` checkboxes (also wired to Alfred `#todo`) |
+| `timer <15\|1.5\|15:30\|5:30:30> [label]` | Starts a countdown timer in Hammerspoon 2 menu bar (also wired to Alfred `#timer`) |
+| `obs [vault-file.md]` | Opens a vault Markdown file in Obsidian |
+| `mdh [file.md...]` | Opens any Markdown file in MDHero (default standalone `.md` viewer) |
 
 ## Keybindings Quick Reference
 

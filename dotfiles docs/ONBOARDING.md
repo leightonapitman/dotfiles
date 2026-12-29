@@ -18,7 +18,7 @@ A personal, capability-based, cross-platform-ready dotfiles system built first f
 - **Shell:** Hand-crafted Zsh (no Oh My Zsh, no Starship) + interlocking pill JJ-first prompt + `SHARE_HISTORY` + `fzf` (`Ctrl-R`) + native command-line syntax highlighting
 - **VCS:** JJ (`jj`) colocated on top of Git
 - **Secrets:** Bitwarden (`bw` CLI + SSH Agent) on personal; 1Password (`op` CLI + SSH Agent, `mode = "external"`) on work
-- **macOS Adapters:** Rex (terminal/multiplexer), Hammerspoon (`wm` + hotkeys), Alfred (thin launcher), Obsidian (Markdown notes), Kanata (cross-platform `keymap`), declarative macOS `defaults`
+- **macOS Adapters:** Rex (terminal/multiplexer), Hammerspoon 2 (`wm`, hotkeys, and menu bar timer in JS), Alfred 6 (thin `#` action launcher), Obsidian (Markdown vault notes & todos), MDHero (default standalone Markdown viewer via `mdh`), Kanata (cross-platform `keymap`), declarative macOS `defaults`
 - **Packages / Runtimes:** Homebrew (`Brewfile.{core,personal,work}`) + `mise`
 
 ---

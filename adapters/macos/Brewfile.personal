@@ -1,11 +1,15 @@
 # Personal macOS GUI apps, fonts, and desktop adapters.
 # Skipped automatically on work profiles or disabled capabilities.
 
+tap "hammerspoon/tap"
+
 brew "kanata"
 brew "bitwarden-cli"
 
 cask "bitwarden"
 cask "alfred"
 cask "obsidian"
-cask "hammerspoon"
+cask "mdhero"
+# Hammerspoon 2 requires macOS 27 (Golden Gate) or later per upstream cask.
+cask "hammerspoon/tap/hammerspoon2"
 cask "font-jetbrains-mono-nerd-font"

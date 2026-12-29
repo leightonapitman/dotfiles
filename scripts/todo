@@ -1,0 +1,510 @@
+#!/usr/bin/env luajit
+-- Portable Obsidian-backed To-Do CLI with Alfred Script Filter support.
+-- Stores standard Markdown checkboxes in $OBSIDIAN_VAULT/Todos.md (or $DOTFILES_TODO_FILE).
+--
+-- Usage:
+--   todo list                    List open tasks
+--   todo add <text...>           Append a new `- [ ] <text>` task under `# YYYY-MM-DD`
+--   todo done <index>            Mark the Nth open task done
+--   todo done --line <num>       Mark task at file line number done
+--   todo delete <index>          Delete the Nth open task
+--   todo delete --line <num>     Delete task at file line number
+--   todo open                    Open Todos.md in Obsidian (or MDHero / $EDITOR)
+--   todo --alfred [query...]     Emit Alfred Script Filter JSON
+--   todo --alfred-run <payload>  Execute action payload from --alfred
+
+local function resolve_dotfiles_dir()
+  local env_dir = os.getenv("DOTFILES_DIR")
+  if env_dir and env_dir ~= "" then
+    return env_dir
+  end
+  local src = debug.getinfo(1, "S").source
+  local path = src:sub(1, 1) == "@" and src:sub(2) or arg[0]
+  local h = io.popen(
+    "readlink -f '" .. path .. "' 2>/dev/null || python3 -c \"import os,sys;print(os.path.realpath(sys.argv[1]))\" '" .. path .. "' 2>/dev/null"
+  )
+  if h then
+    local resolved = (h:read("*a") or ""):gsub("%s+$", "")
+    h:close()
+    if resolved ~= "" then
+      path = resolved
+    end
+  end
+  return path:match("^(.*)/scripts/[^/]+$") or "."
+end
+
+local root = resolve_dotfiles_dir()
+package.path = table.concat({
+  root .. "/shared/?.lua",
+  root .. "/cli/lib/?.lua",
+  package.path,
+}, ";")
+
+local json = require("json")
+local obsidian = require("obsidian")
+local runner = require("runner")
+local theme = require("theme")
+
+local function trim(s)
+  return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function resolve_vault()
+  local env_vault = os.getenv("OBSIDIAN_VAULT")
+  if env_vault and env_vault ~= "" then
+    return env_vault
+  end
+  local cfg = theme.machine_config()
+  if type(cfg.obsidian_vault) == "string" and cfg.obsidian_vault ~= "" then
+    return cfg.obsidian_vault
+  end
+  return (os.getenv("HOME") or "") .. "/Documents/Vault"
+end
+
+local function resolve_todo_file()
+  local env_file = os.getenv("DOTFILES_TODO_FILE")
+  if env_file and env_file ~= "" then
+    return env_file
+  end
+  return resolve_vault() .. "/Todos.md"
+end
+
+--- Acquire a simple directory lock around read-modify-write operations.
+local function with_lock(todo_file, fn)
+  local dir = todo_file:match("^(.*)/[^/]+$")
+  if dir and dir ~= "" then
+    local mk = runner.exec("mkdir -p " .. runner.quote(dir))
+    if not mk.ok then
+      io.stderr:write("todo: failed to create directory " .. dir .. ": " .. tostring(mk.output) .. "\n")
+      os.exit(1)
+    end
+  end
+
+  local lock_dir = todo_file .. ".lock"
+  local acquired = false
+  for _ = 1, 40 do
+    if runner.exec("mkdir " .. runner.quote(lock_dir)).ok then
+      acquired = true
+      break
+    end
+    os.execute("sleep 0.05")
+  end
+  if not acquired then
+    io.stderr:write("todo: could not acquire lock (" .. lock_dir .. "); another todo operation may be running\n")
+    os.exit(1)
+  end
+
+  local ok, err = pcall(fn)
+  runner.exec("rmdir " .. runner.quote(lock_dir))
+  if not ok then
+    io.stderr:write("todo: " .. tostring(err) .. "\n")
+    os.exit(1)
+  end
+end
+
+--- Read lines from `path`.
+--- Returns: lines, exists, nil  OR  nil, true, err_message.
+--- Only a missing file (ENOENT) is treated as empty; all other read errors are propagated.
+local function read_lines(path)
+  local f, err, errno = io.open(path, "r")
+  if not f then
+    if errno == 2 then
+      return {}, false, nil
+    end
+    return nil, true, tostring(err)
+  end
+  local lines = {}
+  for line in f:lines() do
+    table.insert(lines, line)
+  end
+  local ok_close, close_err = f:close()
+  if not ok_close then
+    return nil, true, tostring(close_err)
+  end
+  return lines, true, nil
+end
+
+--- Atomically write `lines` to `path` via a sibling temporary file, checking write and close.
+local function write_lines(path, lines)
+  local dir = path:match("^(.*)/[^/]+$")
+  if dir and dir ~= "" then
+    local mk = runner.exec("mkdir -p " .. runner.quote(dir))
+    if not mk.ok then
+      return false, "failed to create directory " .. dir .. ": " .. tostring(mk.output)
+    end
+  end
+
+  math.randomseed(os.time() + math.floor(os.clock() * 1000000))
+  local tmp = string.format("%s.tmp.%d.%d", path, os.time(), math.random(100000, 999999))
+  local f, err = io.open(tmp, "w")
+  if not f then
+    return false, tostring(err)
+  end
+
+  for i = 1, #lines do
+    local wok, werr = f:write(lines[i] .. "\n")
+    if not wok then
+      f:close()
+      os.remove(tmp)
+      return false, tostring(werr)
+    end
+  end
+
+  local cok, cerr = f:close()
+  if not cok then
+    os.remove(tmp)
+    return false, tostring(cerr)
+  end
+
+  local rok, rerr = os.rename(tmp, path)
+  if not rok then
+    os.remove(tmp)
+    return false, tostring(rerr)
+  end
+  return true, nil
+end
+
+local function parse_open_tasks(lines)
+  local tasks = {}
+  for idx, line in ipairs(lines) do
+    local text = line:match("^%s*%- %[ %]%s+(.*)$")
+    if text and trim(text) ~= "" then
+      table.insert(tasks, {
+        index = #tasks + 1,
+        line = idx,
+        text = trim(text),
+      })
+    end
+  end
+  return tasks
+end
+
+local function must_read_lines(todo_file)
+  local lines, exists, rerr = read_lines(todo_file)
+  if not lines then
+    io.stderr:write("todo: failed to read " .. todo_file .. ": " .. tostring(rerr) .. "\n")
+    os.exit(1)
+  end
+  return lines, exists
+end
+
+local function cmd_add(todo_file, text)
+  text = trim(text)
+  if text == "" then
+    io.stderr:write("todo: task text cannot be empty\n")
+    os.exit(1)
+  end
+  with_lock(todo_file, function()
+    local today = os.date("%Y-%m-%d")
+    local heading = "# " .. today
+    local lines = must_read_lines(todo_file)
+
+    -- Find existing `# YYYY-MM-DD` heading for today.
+    local heading_idx = nil
+    for i, line in ipairs(lines) do
+      if trim(line) == heading then
+        heading_idx = i
+        break
+      end
+    end
+
+    if heading_idx then
+      -- Insert at the end of today's section (before the next H1 heading, if any).
+      local insert_at = #lines + 1
+      for i = heading_idx + 1, #lines do
+        if lines[i]:match("^#%s+") then
+          insert_at = i
+          break
+        end
+      end
+      -- Keep any blank separator line before the next heading.
+      while insert_at > heading_idx + 1 and trim(lines[insert_at - 1]) == "" do
+        insert_at = insert_at - 1
+      end
+      table.insert(lines, insert_at, "- [ ] " .. text)
+    else
+      if #lines > 0 and trim(lines[#lines]) ~= "" then
+        table.insert(lines, "")
+      end
+      table.insert(lines, heading)
+      table.insert(lines, "")
+      table.insert(lines, "- [ ] " .. text)
+    end
+
+    local ok, err = write_lines(todo_file, lines)
+    if not ok then
+      error("failed to write " .. todo_file .. ": " .. tostring(err), 0)
+    end
+  end)
+  io.write("Added todo: " .. text .. "\n")
+end
+
+local function resolve_target_line(lines, is_line_mode, target_str)
+  local n = tonumber(target_str)
+  if not n or n < 1 or math.floor(n) ~= n then
+    return nil, "invalid task number: " .. tostring(target_str)
+  end
+  if is_line_mode then
+    if not lines[n] then
+      return nil, "line " .. tostring(n) .. " not found"
+    end
+    return n, nil
+  end
+  local tasks = parse_open_tasks(lines)
+  local task = tasks[n]
+  if not task then
+    return nil, "open task #" .. tostring(n) .. " not found"
+  end
+  return task.line, nil
+end
+
+local function cmd_done(todo_file, is_line_mode, target_str, expected_text)
+  local completed_text = nil
+  with_lock(todo_file, function()
+    local lines = must_read_lines(todo_file)
+    local line_num, err = resolve_target_line(lines, is_line_mode, target_str)
+    if not line_num then
+      error(err, 0)
+    end
+    local orig = lines[line_num]
+    local text = orig:match("^%s*%- %[ %]%s+(.*)$")
+    if not text then
+      error("line " .. tostring(line_num) .. " is not an open task (refresh and try again)", 0)
+    end
+    text = trim(text)
+    if expected_text and expected_text ~= "" and text ~= trim(expected_text) then
+      error("task list changed before action ran; refresh #todo and try again", 0)
+    end
+    local stamp = os.date("%Y-%m-%d %H:%M")
+    lines[line_num] = orig:gsub("%- %[ %]", "- [x]", 1) .. " (" .. stamp .. ")"
+    local ok, werr = write_lines(todo_file, lines)
+    if not ok then
+      error("failed to write " .. todo_file .. ": " .. tostring(werr), 0)
+    end
+    completed_text = text
+  end)
+  io.write("Completed: " .. completed_text .. "\n")
+end
+
+local function cmd_delete(todo_file, is_line_mode, target_str, expected_text)
+  local deleted_text = nil
+  with_lock(todo_file, function()
+    local lines = must_read_lines(todo_file)
+    local line_num, err = resolve_target_line(lines, is_line_mode, target_str)
+    if not line_num then
+      error(err, 0)
+    end
+    local removed = lines[line_num]
+    local text = removed:match("^%s*%- %[.%]%s+(.*)$")
+    if not text then
+      error("line " .. tostring(line_num) .. " is not a Markdown task checkbox", 0)
+    end
+    text = trim(text)
+    if expected_text and expected_text ~= "" and text ~= trim(expected_text) then
+      error("task list changed before action ran; refresh #todo and try again", 0)
+    end
+    table.remove(lines, line_num)
+    local ok, werr = write_lines(todo_file, lines)
+    if not ok then
+      error("failed to write " .. todo_file .. ": " .. tostring(werr), 0)
+    end
+    deleted_text = text
+  end)
+  io.write("Deleted: " .. deleted_text .. "\n")
+end
+
+local function cmd_open(todo_file)
+  with_lock(todo_file, function()
+    local lines, exists = must_read_lines(todo_file)
+    if not exists or #lines == 0 then
+      local ok, werr = write_lines(todo_file, { "# " .. os.date("%Y-%m-%d"), "" })
+      if not ok then
+        error("failed to initialize " .. todo_file .. ": " .. tostring(werr), 0)
+      end
+    end
+  end)
+  local mode, oerr = obsidian.open_file(todo_file)
+  if not mode then
+    io.stderr:write("todo: " .. tostring(oerr) .. "\n")
+    os.exit(1)
+  end
+  if mode ~= "obsidian" then
+    io.stderr:write(
+      string.format(
+        "todo: %s is not inside a registered Obsidian vault (opened in %s). Set obsidian_vault in ~/.config/dotfiles/machine.lua.\n",
+        todo_file,
+        mode
+      )
+    )
+  end
+end
+
+local function cmd_list(todo_file)
+  local lines = must_read_lines(todo_file)
+  local tasks = parse_open_tasks(lines)
+  if #tasks == 0 then
+    io.write("No open todos.\n")
+    return
+  end
+  for _, task in ipairs(tasks) do
+    io.write(string.format("%d. %s\n", task.index, task.text))
+  end
+end
+
+local function cmd_alfred(todo_file, query)
+  query = trim(query)
+  local lines, _, rerr = read_lines(todo_file)
+  if not lines then
+    io.write(json.encode({
+      items = {
+        {
+          title = "Failed to read Todos.md",
+          subtitle = tostring(rerr),
+          valid = false,
+        },
+      },
+    }) .. "\n")
+    return
+  end
+
+  local tasks = parse_open_tasks(lines)
+  local items = {}
+
+  if query ~= "" then
+    table.insert(items, {
+      title = "Add todo: " .. query,
+      subtitle = "Append to Todos.md  ·  ⌘Enter: open in Obsidian",
+      arg = "add\t" .. query,
+      valid = true,
+      mods = {
+        cmd = {
+          valid = true,
+          arg = "open",
+          subtitle = "Open Todos.md in Obsidian",
+        },
+      },
+    })
+  end
+
+  local q_lower = query:lower()
+  for _, task in ipairs(tasks) do
+    if q_lower == "" or task.text:lower():find(q_lower, 1, true) then
+      local line_and_text = tostring(task.line) .. "\t" .. task.text
+      table.insert(items, {
+        uid = "todo-line-" .. tostring(task.line),
+        title = task.text,
+        subtitle = "Enter: mark done  ·  ⌘Enter: open in Obsidian  ·  ⌥Enter: delete",
+        arg = "done-line\t" .. line_and_text,
+        valid = true,
+        mods = {
+          cmd = {
+            valid = true,
+            arg = "open",
+            subtitle = "Open Todos.md in Obsidian",
+          },
+          alt = {
+            valid = true,
+            arg = "delete-line\t" .. line_and_text,
+            subtitle = "Delete: " .. task.text,
+          },
+        },
+      })
+    end
+  end
+
+  if #items == 0 then
+    table.insert(items, {
+      title = "No open todos",
+      subtitle = "Type to add a new task, or press Enter to open Todos.md",
+      arg = "open",
+      valid = true,
+    })
+  end
+
+  io.write(json.encode({ items = items }) .. "\n")
+end
+
+local function parse_line_payload(rest)
+  local line_str, expected = rest:match("^([^\t]+)\t(.*)$")
+  if line_str then
+    return line_str, expected
+  end
+  return rest, nil
+end
+
+local function cmd_alfred_run(todo_file, payload)
+  payload = payload or ""
+  if payload == "open" then
+    cmd_open(todo_file)
+    return
+  end
+  local action, rest = payload:match("^([^\t]+)\t(.*)$")
+  if action == "add" then
+    cmd_add(todo_file, rest)
+  elseif action == "done-line" then
+    local line_str, expected = parse_line_payload(rest)
+    cmd_done(todo_file, true, line_str, expected)
+  elseif action == "delete-line" then
+    local line_str, expected = parse_line_payload(rest)
+    cmd_delete(todo_file, true, line_str, expected)
+  else
+    -- Fallback: treat plain text as a new todo
+    if trim(payload) ~= "" then
+      cmd_add(todo_file, payload)
+    end
+  end
+end
+
+local function usage()
+  io.write([[Usage:
+  todo list                    List open tasks
+  todo add <text...>           Append a new task to Todos.md
+  todo done <index>            Mark open task #index as done
+  todo done --line <num>       Mark task at file line as done
+  todo delete <index>          Delete open task #index
+  todo delete --line <num>     Delete task at file line
+  todo open                    Open Todos.md in Obsidian (or MDHero / $EDITOR)
+  todo --alfred [query...]     Output Alfred Script Filter JSON
+  todo --alfred-run <payload>  Execute payload from --alfred
+]])
+end
+
+local function join_args(start_idx)
+  local parts = {}
+  for i = start_idx, #arg do
+    table.insert(parts, arg[i])
+  end
+  return table.concat(parts, " ")
+end
+
+local todo_file = resolve_todo_file()
+local cmd = arg[1]
+
+if not cmd or cmd == "list" then
+  cmd_list(todo_file)
+elseif cmd == "-h" or cmd == "--help" then
+  usage()
+elseif cmd == "add" then
+  cmd_add(todo_file, join_args(2))
+elseif cmd == "done" then
+  if arg[2] == "--line" then
+    cmd_done(todo_file, true, arg[3])
+  else
+    cmd_done(todo_file, false, arg[2])
+  end
+elseif cmd == "delete" or cmd == "rm" then
+  if arg[2] == "--line" then
+    cmd_delete(todo_file, true, arg[3])
+  else
+    cmd_delete(todo_file, false, arg[2])
+  end
+elseif cmd == "open" then
+  cmd_open(todo_file)
+elseif cmd == "--alfred" then
+  cmd_alfred(todo_file, join_args(2))
+elseif cmd == "--alfred-run" then
+  cmd_alfred_run(todo_file, join_args(2))
+else
+  -- Convenience: `todo "buy coffee"` adds directly
+  cmd_add(todo_file, join_args(1))
+end
