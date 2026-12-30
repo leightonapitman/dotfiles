@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Open Markdown file(s) in MDHero (default standalone macOS Markdown viewer).
+#
+# Usage:
+#   mdh                  Launch / focus MDHero
+#   mdh <file.md...>     Open file(s) in MDHero (falls back to $EDITOR if unavailable)
+
+usage() {
+  cat <<'EOF'
+Usage:
+  mdh                  Launch / focus MDHero
+  mdh <file.md...>     Open Markdown file(s) in MDHero
+EOF
+}
+
+if [[ $# -eq 0 ]]; then
+  if [[ "$(uname -s)" == "Darwin" ]] && [[ -d "/Applications/MDHero.app" ]]; then
+    exec open -a MDHero
+  fi
+  usage
+  exit 0
+fi
+
+case "$1" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+esac
+
+if [[ "$(uname -s)" == "Darwin" ]] && [[ -d "/Applications/MDHero.app" ]]; then
+  exec open -a MDHero "$@"
+else
+  exec "${EDITOR:-nvim}" "$@"
+fi

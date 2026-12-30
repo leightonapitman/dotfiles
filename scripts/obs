@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Open a Markdown file in Obsidian from the command line (like `code <file>`).
+# Note: Obsidian only opens files that live inside a registered Obsidian vault.
+#
+# Usage:
+#   obs                  Launch / focus Obsidian
+#   obs <path.md>        Open file in Obsidian (checks $PWD first, then $OBSIDIAN_VAULT)
+
+resolve_vault() {
+  if [[ -n "${OBSIDIAN_VAULT:-}" ]]; then
+    printf '%s' "$OBSIDIAN_VAULT"
+    return
+  fi
+  if command -v luajit >/dev/null 2>&1; then
+    local cfg="${DOTFILES_MACHINE_CONFIG:-$HOME/.config/dotfiles/machine.lua}"
+    if [[ -f "$cfg" ]]; then
+      local val
+      val="$(DOTFILES_MACHINE_CFG="$cfg" luajit -e "local ok,t = pcall(dofile, os.getenv('DOTFILES_MACHINE_CFG')); if ok and t and t.obsidian_vault then io.write(t.obsidian_vault) end" 2>/dev/null || true)"
+      if [[ -n "$val" ]]; then
+        printf '%s' "$val"
+        return
+      fi
+    fi
+  fi
+  printf '%s' "$HOME/Documents/Vault"
+}
+
+usage() {
+  cat <<'EOF'
+Usage:
+  obs                  Launch / focus Obsidian
+  obs <path.md>        Open a vault Markdown file in Obsidian
+EOF
+}
+
+if [[ $# -eq 0 ]]; then
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    exec open -a Obsidian
+  fi
+  usage
+  exit 0
+fi
+
+case "$1" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+esac
+
+target="$1"
+
+# If not found relative to PWD, check inside the configured Obsidian vault.
+if [[ ! -e "$target" && "$target" != /* ]]; then
+  vault="$(resolve_vault)"
+  if [[ -e "$vault/$target" ]]; then
+    target="$vault/$target"
+  elif [[ -e "$vault/$target.md" ]]; then
+    target="$vault/$target.md"
+  fi
+fi
+
+if [[ ! -e "$target" ]]; then
+  echo "obs: file not found: $1" >&2
+  exit 1
+fi
+
+abs_path="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$target")"
+
+if [[ "$(uname -s)" == "Darwin" ]] && [[ -d "/Applications/Obsidian.app" ]]; then
+  if python3 -c '
+import json, os, sys
+target = os.path.realpath(sys.argv[1])
+cfg = os.path.expanduser("~/Library/Application Support/obsidian/obsidian.json")
+if not os.path.isfile(cfg):
+    sys.exit(1)
+data = json.load(open(cfg, encoding="utf-8"))
+for v in (data.get("vaults") or {}).values():
+    vp = v.get("path")
+    if vp:
+        vr = os.path.realpath(vp)
+        if target == vr or target.startswith(vr + os.sep):
+            sys.exit(0)
+sys.exit(1)
+' "$abs_path" 2>/dev/null; then
+    encoded="$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$abs_path")"
+    exec open "obsidian://open?path=${encoded}"
+  else
+    echo "obs: $abs_path is not inside any registered Obsidian vault." >&2
+    echo "obs: use \`mdh\` for standalone Markdown files, or move/open the file inside a registered vault." >&2
+    exit 1
+  fi
+else
+  exec "${EDITOR:-nvim}" "$abs_path"
+fi
